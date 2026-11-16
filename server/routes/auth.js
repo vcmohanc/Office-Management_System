@@ -1,6 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 import User from '../models/User.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
@@ -118,6 +119,12 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
 
 // Login
 router.post('/login', authLimiter, async (req, res) => {
+  // Fail fast if MongoDB is not yet connected — avoids hanging the request
+  // until serverSelectionTimeoutMS and causing proxy 504 errors
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ error: 'データベースに接続中です。数秒後に再度お試しください。' });
+  }
+
   try {
     const { username, password } = req.body;
     if (!username || typeof username !== 'string' || !password || typeof password !== 'string') {

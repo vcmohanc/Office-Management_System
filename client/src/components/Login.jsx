@@ -6,18 +6,19 @@ export default function Login({ setToken }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [canRetry, setCanRetry] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showForgotMessage, setShowForgotMessage] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  const doLogin = async () => {
     if (isLoading) return;
     setError('');
+    setCanRetry(false);
     setIsLoading(true);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
 
     try {
       const apiUrl = import.meta.env.VITE_API_URL || '';
@@ -40,10 +41,13 @@ export default function Login({ setToken }) {
 
       if (!res.ok) {
         if (res.status === 504) {
+          setCanRetry(true);
           throw new Error('サーバーの応答がタイムアウトしました。しばらく待ってからもう一度お試しください。(HTTP 504)');
         }
         if (res.status === 502 || res.status === 503) {
-          throw new Error(`サーバーに接続できません。しばらく待ってからもう一度お試しください。(HTTP ${res.status})`);
+          setCanRetry(true);
+          const msg = data?.error || `サーバーに接続できません。しばらく待ってからもう一度お試しください。(HTTP ${res.status})`;
+          throw new Error(msg);
         }
         throw new Error(data?.error || data?.message || `ログインに失敗しました (HTTP ${res.status})`);
       }
@@ -58,6 +62,7 @@ export default function Login({ setToken }) {
       navigate('/dashboard');
     } catch (err) {
       if (err.name === 'AbortError') {
+        setCanRetry(true);
         setError('サーバーの応答がタイムアウトしました。しばらく待ってからもう一度お試しください。');
       } else {
         setError(err.message);
@@ -66,6 +71,11 @@ export default function Login({ setToken }) {
       clearTimeout(timeoutId);
       setIsLoading(false);
     }
+  };
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    doLogin();
   };
 
   return (
@@ -94,8 +104,18 @@ export default function Login({ setToken }) {
 
         <form className="mt-8 space-y-6" onSubmit={handleLogin}>
           {error && (
-            <div className="bg-red-50 text-red-500 p-3 rounded-md text-sm text-center">
-              {error}
+            <div className="bg-red-50 text-red-600 p-3 rounded-md text-sm text-center space-y-2">
+              <p>{error}</p>
+              {canRetry && (
+                <button
+                  type="button"
+                  onClick={doLogin}
+                  disabled={isLoading}
+                  className="mt-1 px-3 py-1 text-xs font-medium bg-red-100 hover:bg-red-200 text-red-700 rounded transition-colors disabled:opacity-50"
+                >
+                  再試行
+                </button>
+              )}
             </div>
           )}
           <div className="rounded-md shadow-sm space-y-4">
