@@ -17,8 +17,7 @@ import {
   CreditCard,
   Sparkles,
   RefreshCw,
-  SlidersHorizontal,
-  GripVertical
+  SlidersHorizontal
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { toastConfirm } from '../../utils/toastConfirm.jsx';
@@ -1057,405 +1056,169 @@ export default function CaseCategoryManagement() {
         )}
       </div>
 
-      {/* Full-page ExpenseType Create / Edit Form */}
+      {/* Compact modal for ExpenseType Create / Edit */}
       {isModalOpen && formType === 'ExpenseType' && (
-        <div className="fixed inset-0 z-50 bg-[#F3F4F6] flex flex-col overflow-hidden">
-          {/* Top tab navigation */}
-          <div className="bg-white border-b border-gray-200">
-            <div className="flex items-end px-6 space-x-0">
-              {[
-                { label: '費用種別', sub: 'Expense Types', active: true },
-                { label: '処理ルール', sub: 'Processing Rules', active: false },
-                { label: '郵便上限', sub: 'Postage Limits', active: false },
-              ].map((tab) => (
-                <div
-                  key={tab.label}
-                  className={`px-5 py-3 text-center select-none border-b-2 transition-colors ${
-                    tab.active
-                      ? 'border-[#162D50] text-[#162D50]'
-                      : 'border-transparent text-gray-400'
-                  }`}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg border border-gray-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center space-x-2">
+                <Box className="w-5 h-5 text-[#162D50]" />
+                <h3 className="text-base font-bold text-[#162D50]">
+                  {modalMode === 'create' ? '費用種別を追加' : '費用種別を編集'}
+                </h3>
+              </div>
+              <button onClick={closeModal} className="text-gray-400 hover:text-gray-600 p-1 rounded-md transition-colors cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="p-6 space-y-4 text-sm overflow-y-auto max-h-[75vh]">
+              {/* 費用種別名 */}
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  費用種別名 <span className="text-red-500">*</span>
+                </label>
+                {isCustomLabelInput ? (
+                  <input
+                    type="text"
+                    required
+                    value={formLabel}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormLabel(val);
+                      if (modalMode === 'create' && (!formValue || formValue === formLabel)) setFormValue(val);
+                    }}
+                    placeholder="例: VISA申請代"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm"
+                  />
+                ) : (
+                  <select
+                    value={formLabel}
+                    onChange={(e) => {
+                      const sel = e.target.value;
+                      if (sel === '__CUSTOM_MANUAL__') { setIsCustomLabelInput(true); setFormLabel(''); }
+                      else {
+                        setFormLabel(sel);
+                        const preset = PRESET_EXPENSE_SUGGESTIONS.find(p => p.label === sel);
+                        if (preset) {
+                          if (!formValue || modalMode === 'create') setFormValue(preset.code);
+                          if (preset.adv && !formDefaultAdvancer) setFormDefaultAdvancer(preset.adv);
+                          if (preset.bear && !formDefaultBearer) setFormDefaultBearer(preset.bear);
+                          if (preset.pay && !formDefaultPaymentMethod) setFormDefaultPaymentMethod(preset.pay);
+                        }
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white text-sm"
+                  >
+                    <option value="">定型候補から選択...</option>
+                    {PRESET_EXPENSE_SUGGESTIONS.map(p => (
+                      <option key={p.label} value={p.label}>{p.label} ({p.code})</option>
+                    ))}
+                    <option value="__CUSTOM_MANUAL__">+ 手動で直接入力する...</option>
+                  </select>
+                )}
+                {modalMode === 'create' && (
+                  <button type="button" onClick={() => setIsCustomLabelInput(!isCustomLabelInput)} className="text-[11px] text-blue-600 hover:underline mt-1 cursor-pointer">
+                    {isCustomLabelInput ? '定型候補から選ぶ' : '手動で直接入力する'}
+                  </button>
+                )}
+              </div>
+
+              {/* 管理コード */}
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  管理コード
+                  <span className="text-gray-400 font-normal text-xs ml-1">（空欄の場合は表示名から自動設定）</span>
+                </label>
+                <input
+                  type="text"
+                  disabled={modalMode === 'edit' && isOthers(editingItem)}
+                  placeholder="例: VISA、LOCAL_TRAVEL など"
+                  value={formValue}
+                  onChange={(e) => setFormValue(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] disabled:bg-gray-100 font-mono text-xs"
+                />
+              </div>
+
+              {/* 立替者カテゴリ */}
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">立替者カテゴリ</label>
+                <select
+                  value={formDefaultAdvancer}
+                  onChange={(e) => setFormDefaultAdvancer(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 bg-white rounded-md text-gray-700 text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]"
                 >
-                  <div className="text-sm font-bold">{tab.label}</div>
-                  <div className="text-[11px] text-gray-400">{tab.sub}</div>
-                </div>
-              ))}
-            </div>
-          </div>
+                  <option value="">未設定</option>
+                  {advancers.map(adv => (
+                    <option key={adv._id} value={adv.value}>{toJP(adv.label)}</option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Page header */}
-          <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-xs">
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">
-                {modalMode === 'create' ? '費用種別を新規作成' : '費用種別を編集'}
-              </h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {modalMode === 'create' ? 'Create Expense Type' : 'Edit Expense Type'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={closeModal}
-              className="flex items-center space-x-1.5 px-3 py-1.5 text-sm font-medium text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              <span>閉じる</span>
-            </button>
-          </div>
+              {/* 負担先 */}
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">負担先</label>
+                <select
+                  value={formDefaultBearer}
+                  onChange={(e) => setFormDefaultBearer(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 bg-white rounded-md text-gray-700 text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]"
+                >
+                  <option value="">未設定</option>
+                  {bearers.map(bear => (
+                    <option key={bear._id} value={bear.value}>{toJP(bear.label)}</option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Scrollable form */}
-          <form onSubmit={handleSave} className="flex-1 overflow-y-auto">
-            <div className="max-w-5xl mx-auto px-6 py-6 space-y-5">
-
-              {/* Section 1: 基本情報 */}
-              <div className="bg-white border border-gray-200 rounded-lg shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-gray-100 flex items-center space-x-3">
-                  <span className="w-6 h-6 bg-[#162D50] text-white text-xs font-bold rounded-full flex items-center justify-center shrink-0">1</span>
+              {/* 支払処理タイプ */}
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">支払処理タイプ</label>
+                {isCustomPaymentInput ? (
                   <div className="flex items-center space-x-2">
-                    <span className="text-sm font-bold text-[#162D50]">基本情報</span>
-                    <span className="text-xs text-gray-400">Basic Information</span>
-                  </div>
-                </div>
-                <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-5">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      費用種別名{' '}
-                      <span className="text-red-500 text-[10px] font-bold bg-red-50 border border-red-200 px-1.5 py-0.5 rounded ml-1">必須</span>
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Expense Type Name</span>
-                    </label>
-                    {isCustomLabelInput ? (
-                      <input
-                        type="text"
-                        required
-                        value={formLabel}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setFormLabel(val);
-                          if (modalMode === 'create' && (!formValue || formValue === formLabel)) setFormValue(val);
-                        }}
-                        placeholder="例: VISA申請代"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm"
-                      />
-                    ) : (
-                      <select
-                        value={formLabel}
-                        onChange={(e) => {
-                          const sel = e.target.value;
-                          if (sel === '__CUSTOM_MANUAL__') { setIsCustomLabelInput(true); setFormLabel(''); }
-                          else {
-                            setFormLabel(sel);
-                            const preset = PRESET_EXPENSE_SUGGESTIONS.find(p => p.label === sel);
-                            if (preset) {
-                              if (!formValue || modalMode === 'create') setFormValue(preset.code);
-                              if (preset.adv && !formDefaultAdvancer) setFormDefaultAdvancer(preset.adv);
-                              if (preset.bear && !formDefaultBearer) setFormDefaultBearer(preset.bear);
-                              if (preset.pay && !formDefaultPaymentMethod) setFormDefaultPaymentMethod(preset.pay);
-                            }
-                          }
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white text-sm"
-                      >
-                        <option value="">定型候補から選択...</option>
-                        {PRESET_EXPENSE_SUGGESTIONS.map(p => (
-                          <option key={p.label} value={p.label}>{p.label} ({p.code})</option>
-                        ))}
-                        <option value="__CUSTOM_MANUAL__">+ 手動で直接入力する...</option>
-                      </select>
-                    )}
-                    {modalMode === 'create' && (
-                      <button type="button" onClick={() => setIsCustomLabelInput(!isCustomLabelInput)} className="text-[11px] text-blue-600 hover:underline mt-1 cursor-pointer">
-                        {isCustomLabelInput ? '定型候補から選ぶ' : '手動で直接入力する'}
-                      </button>
-                    )}
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      管理コード
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Code</span>
-                    </label>
                     <input
                       type="text"
-                      disabled={modalMode === 'edit' && isOthers(editingItem)}
-                      value={formValue}
-                      onChange={(e) => setFormValue(e.target.value)}
-                      placeholder="例: VISA、LOCAL_TRAVEL など"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] font-mono text-sm disabled:bg-gray-100 disabled:text-gray-500"
+                      value={customPaymentText}
+                      onChange={(e) => setCustomPaymentText(e.target.value)}
+                      placeholder="例: 現金手渡し"
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm"
                     />
-                    <p className="text-[11px] text-gray-400 mt-1">例: VISA、LOCAL_TRAVEL など</p>
+                    <button type="button" onClick={() => { setIsCustomPaymentInput(false); setCustomPaymentText(''); }} className="text-xs text-gray-500 hover:text-gray-700 cursor-pointer whitespace-nowrap">一覧から選ぶ</button>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      説明・補足
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Description</span>
-                    </label>
-                    <textarea
-                      value={formDescription}
-                      onChange={(e) => setFormDescription(e.target.value)}
-                      rows={3}
-                      placeholder="この費用種別の説明を入力..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm resize-none"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 2: 立替・負担設定 */}
-              <div className="bg-white border border-gray-200 rounded-lg shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-gray-100 flex items-center space-x-3">
-                  <span className="w-6 h-6 bg-[#162D50] text-white text-xs font-bold rounded-full flex items-center justify-center shrink-0">2</span>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm font-bold text-[#162D50]">立替・負担設定</span>
-                    <span className="text-xs text-gray-400">Payer and Cost Bearer Settings</span>
-                  </div>
-                </div>
-                <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      立替者の決め方{' '}
-                      <span className="text-red-500 text-[10px] font-bold bg-red-50 border border-red-200 px-1.5 py-0.5 rounded ml-1">必須</span>
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Initial Payer Rule</span>
-                    </label>
+                ) : (
+                  <>
                     <select
-                      value={formPayerRule}
-                      onChange={(e) => {
-                        setFormPayerRule(e.target.value);
-                        if (e.target.value === 'login_user') setFormPayerSource('login_user');
-                        else setFormPayerSource('');
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white text-sm"
+                      value={formDefaultPaymentMethod}
+                      onChange={(e) => setFormDefaultPaymentMethod(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 bg-white rounded-md text-gray-700 text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]"
                     >
-                      <option value="">選択</option>
-                      <option value="login_user">ログインユーザー</option>
-                      <option value="select">手動選択</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      立替者の選択元
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Initial Payer Source</span>
-                    </label>
-                    <select
-                      value={formPayerSource}
-                      disabled={formPayerRule === 'login_user' || !formPayerRule}
-                      onChange={(e) => setFormPayerSource(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white text-sm disabled:bg-gray-50 disabled:text-gray-400"
-                    >
-                      <option value="login_user">ログインユーザー</option>
-                      {advancers.map(adv => (
-                        <option key={adv._id} value={adv.value}>{toJP(adv.label)}</option>
+                      <option value="">{effectivePaymentMethod && !effectivePaymentMethod.isExplicit ? `自動: ${effectivePaymentMethod.label || '自動計算'}` : '未設定（自動計算）'}</option>
+                      {getMergedPaymentOptions(allPaymentOptions).map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      最終負担先の決め方{' '}
-                      <span className="text-red-500 text-[10px] font-bold bg-red-50 border border-red-200 px-1.5 py-0.5 rounded ml-1">必須</span>
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Final Cost Bearer Rule</span>
-                    </label>
-                    <select
-                      value={formBearerRule}
-                      onChange={(e) => setFormBearerRule(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white text-sm"
-                    >
-                      <option value="">選択</option>
-                      <option value="login_user">ログインユーザー</option>
-                      <option value="select">選択</option>
-                      {bearers.map(bear => (
-                        <option key={bear._id} value={bear.value}>{toJP(bear.label)}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                      最終負担先として選べる区分{' '}
-                      <span className="text-red-500 text-[10px] font-bold bg-red-50 border border-red-200 px-1.5 py-0.5 rounded ml-1">必須</span>
-                      <span className="block text-[11px] text-gray-400 font-normal mt-0.5">Eligible Final Cost Bearer Types</span>
-                    </label>
-                    <div className="flex flex-wrap gap-x-4 gap-y-2">
-                      {[
-                        { value: 'vc', label: '法人 (VC)', sub: 'VC Company' },
-                        { value: 'internal_user', label: '社内ユーザー', sub: 'Internal User' },
-                        { value: 'service_staff', label: 'スタッフ', sub: 'Service Staff' },
-                        { value: 'farm', label: '農家', sub: 'Farm' },
-                        { value: 'other', label: 'その他', sub: 'Other' },
-                      ].map((opt) => (
-                        <label key={opt.value} className="flex items-start space-x-1.5 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={formEligibleBearerTypes.includes(opt.value)}
-                            onChange={(e) => {
-                              if (e.target.checked) setFormEligibleBearerTypes(prev => [...prev, opt.value]);
-                              else setFormEligibleBearerTypes(prev => prev.filter(v => v !== opt.value));
-                            }}
-                            className="mt-0.5 accent-[#162D50]"
-                          />
-                          <div>
-                            <div className="text-xs font-medium text-gray-800">{opt.label}</div>
-                            <div className="text-[10px] text-gray-400">{opt.sub}</div>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                    <button type="button" onClick={() => setIsCustomPaymentInput(true)} className="text-[11px] text-blue-600 hover:underline mt-1 cursor-pointer">
+                      カスタム入力する
+                    </button>
+                  </>
+                )}
+                {effectivePaymentMethod && (
+                  <p className="text-[11px] mt-1 text-gray-500">
+                    {effectivePaymentMethod.isExplicit ? '指定中:' : '自動計算:'}
+                    <span className={`ml-1 font-semibold px-1.5 py-0.5 rounded text-[10px] border ${effectivePaymentMethod.color}`}>{effectivePaymentMethod.label}</span>
+                  </p>
+                )}
               </div>
 
-              {/* Section 3: 登録条件 */}
-              <div className="bg-white border border-gray-200 rounded-lg shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-gray-100 flex items-center space-x-3">
-                  <span className="w-6 h-6 bg-[#162D50] text-white text-xs font-bold rounded-full flex items-center justify-center shrink-0">3</span>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm font-bold text-[#162D50]">登録条件</span>
-                    <span className="text-xs text-gray-400">Registration Conditions</span>
-                  </div>
-                </div>
-                <div className="p-5 grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {[
-                    {
-                      state: formRequireReceipts,
-                      setter: setFormRequireReceipts,
-                      title: '領収書・添付書類を必須にする',
-                      sub: 'Require Supporting Documents',
-                      desc: '登録時に領収書・請求書・画像等の添付を必須にします。'
-                    },
-                    {
-                      state: formApplyPostageLimit,
-                      setter: setFormApplyPostageLimit,
-                      title: '郵送費上限を適用する',
-                      sub: 'Apply Postage Limit',
-                      desc: '荷物郵送費の区間別上限マスターを適用します。'
-                    },
-                    {
-                      state: formAllowFreeEntry,
-                      setter: setFormAllowFreeEntry,
-                      title: '費用名を自由入力できるようにする',
-                      sub: 'Allow Free Entry for Expense Name',
-                      desc: '「その他」等で費用名を自由に入力できるようにします。'
-                    }
-                  ].map((cond, i) => (
-                    <label key={i} className="flex items-start space-x-3 cursor-pointer p-3 rounded-md hover:bg-gray-50 transition-colors border border-gray-100 hover:border-gray-200">
-                      <input
-                        type="checkbox"
-                        checked={cond.state}
-                        onChange={(e) => cond.setter(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-[#162D50] shrink-0"
-                      />
-                      <div>
-                        <div className="text-sm font-bold text-gray-800">{cond.title}</div>
-                        <div className="text-[11px] text-gray-400 mb-1">{cond.sub}</div>
-                        <div className="text-xs text-gray-500">{cond.desc}</div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              {/* Section 4: 追加入力項目 */}
-              <div className="bg-white border border-gray-200 rounded-lg shadow-xs overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-gray-100 flex items-center space-x-3">
-                  <span className="w-6 h-6 bg-[#162D50] text-white text-xs font-bold rounded-full flex items-center justify-center shrink-0">4</span>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm font-bold text-[#162D50]">追加入力項目</span>
-                    <span className="text-xs text-gray-400">Additional Fields</span>
-                  </div>
-                </div>
-                <div className="p-5">
-                  {formAdditionalFields.length > 0 && (
-                    <div className="mb-3">
-                      <div className="grid grid-cols-[24px_1fr_160px_72px_48px] gap-2 text-xs font-bold text-gray-500 uppercase tracking-wide pb-2 border-b border-gray-200 mb-1 px-1">
-                        <div />
-                        <div>項目名 <span className="font-normal text-gray-400 normal-case">Field Name</span></div>
-                        <div>入力形式 <span className="font-normal text-gray-400 normal-case">Input Type</span></div>
-                        <div className="text-center">必須 <span className="font-normal text-gray-400 normal-case">Required</span></div>
-                        <div className="text-center">操作 <span className="font-normal text-gray-400 normal-case">Actions</span></div>
-                      </div>
-                      {formAdditionalFields.map((field, idx) => (
-                        <div key={field.id} className="grid grid-cols-[24px_1fr_160px_72px_48px] gap-2 items-center py-1.5">
-                          <div className="text-gray-300 hover:text-gray-400 flex justify-center">
-                            <GripVertical className="w-4 h-4" />
-                          </div>
-                          <input
-                            type="text"
-                            value={field.name}
-                            onChange={(e) => {
-                              const updated = [...formAdditionalFields];
-                              updated[idx] = { ...field, name: e.target.value };
-                              setFormAdditionalFields(updated);
-                            }}
-                            placeholder="例: 訪問先、用途"
-                            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50]"
-                          />
-                          <select
-                            value={field.inputType}
-                            onChange={(e) => {
-                              const updated = [...formAdditionalFields];
-                              updated[idx] = { ...field, inputType: e.target.value };
-                              setFormAdditionalFields(updated);
-                            }}
-                            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white"
-                          >
-                            <option value="text">テキスト</option>
-                            <option value="number">数値</option>
-                            <option value="date">日付</option>
-                            <option value="select">選択肢</option>
-                          </select>
-                          <div className="flex justify-center">
-                            <input
-                              type="checkbox"
-                              checked={field.required}
-                              onChange={(e) => {
-                                const updated = [...formAdditionalFields];
-                                updated[idx] = { ...field, required: e.target.checked };
-                                setFormAdditionalFields(updated);
-                              }}
-                              className="w-4 h-4 accent-[#162D50]"
-                            />
-                          </div>
-                          <div className="flex justify-center">
-                            <button
-                              type="button"
-                              onClick={() => setFormAdditionalFields(prev => prev.filter((_, i) => i !== idx))}
-                              className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setFormAdditionalFields(prev => [...prev, { id: Date.now(), name: '', inputType: 'text', required: false }])}
-                    className="flex items-center space-x-1.5 text-sm font-medium text-[#162D50] hover:text-blue-700 py-1 cursor-pointer transition-colors"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>項目を追加</span>
-                    <span className="text-xs text-gray-400 font-normal">Add Field</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Footer buttons */}
-              <div className="flex items-center justify-end space-x-3 pt-2 pb-6">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors cursor-pointer"
-                >
+              <div className="flex items-center justify-end space-x-2 pt-3 border-t border-gray-200">
+                <button type="button" onClick={closeModal} className="px-4 py-2 text-xs sm:text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors cursor-pointer">
                   キャンセル
-                  <span className="ml-1 text-gray-400 text-xs font-normal">Cancel</span>
                 </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 text-sm font-bold text-white bg-[#162D50] hover:bg-[#0f1f38] rounded-md transition-colors shadow-xs cursor-pointer"
-                >
+                <button type="submit" className="px-5 py-2 text-xs sm:text-sm font-bold text-white bg-[#162D50] hover:bg-[#0f1f38] rounded-md transition-colors shadow-xs cursor-pointer">
                   {modalMode === 'create' ? '登録する' : '変更を保存'}
-                  {modalMode !== 'create' && <span className="ml-1 text-blue-200 text-xs font-normal">Save Changes</span>}
                 </button>
               </div>
-            </div>
-          </form>
+            </form>
+          </div>
         </div>
       )}
 
