@@ -44,7 +44,24 @@ router.get('/', async (req, res) => {
 // POST /api/options - Create a new option
 router.post('/', requireRole('account', 'admin'), async (req, res) => {
   try {
-    const { type, label, value, defaultAdvancerCategory, defaultBearingParty, defaultPaymentMethod, order } = req.body;
+    const { 
+      type, 
+      label, 
+      value, 
+      defaultAdvancerCategory, 
+      defaultBearingParty, 
+      defaultPaymentMethod, 
+      order,
+      description,
+      initialPayerRule,
+      initialPayerSource,
+      finalCostBearerRule,
+      eligibleBearerTypes,
+      requireReceipt,
+      applyPostageLimit,
+      allowFreeExpenseName,
+      additionalFields
+    } = req.body;
     if (!type || !label) {
       return res.status(400).json({ error: '種別（type）と名称（label）は必須です。' });
     }
@@ -64,7 +81,16 @@ router.post('/', requireRole('account', 'admin'), async (req, res) => {
       defaultAdvancerCategory: defaultAdvancerCategory || '',
       defaultBearingParty: defaultBearingParty || '',
       defaultPaymentMethod: defaultPaymentMethod || '',
-      order: order || 0
+      order: order || 0,
+      description: description || '',
+      initialPayerRule: initialPayerRule || '',
+      initialPayerSource: initialPayerSource || '',
+      finalCostBearerRule: finalCostBearerRule || '',
+      eligibleBearerTypes: Array.isArray(eligibleBearerTypes) ? eligibleBearerTypes : [],
+      requireReceipt: Boolean(requireReceipt),
+      applyPostageLimit: Boolean(applyPostageLimit),
+      allowFreeExpenseName: Boolean(allowFreeExpenseName),
+      additionalFields: Array.isArray(additionalFields) ? additionalFields : []
     });
 
     await newOption.save();
@@ -78,7 +104,24 @@ router.post('/', requireRole('account', 'admin'), async (req, res) => {
 // PUT /api/options/:id - Update an option
 router.put('/:id', requireRole('account', 'admin'), async (req, res) => {
   try {
-    const { type, label, value, defaultAdvancerCategory, defaultBearingParty, defaultPaymentMethod, order } = req.body;
+    const { 
+      type, 
+      label, 
+      value, 
+      defaultAdvancerCategory, 
+      defaultBearingParty, 
+      defaultPaymentMethod, 
+      order,
+      description,
+      initialPayerRule,
+      initialPayerSource,
+      finalCostBearerRule,
+      eligibleBearerTypes,
+      requireReceipt,
+      applyPostageLimit,
+      allowFreeExpenseName,
+      additionalFields
+    } = req.body;
     const option = await Option.findOne(buildOptionIdQuery(req.params.id));
     if (!option) {
       return res.status(404).json({ error: '対象の項目が見つかりません。' });
@@ -114,6 +157,15 @@ router.put('/:id', requireRole('account', 'admin'), async (req, res) => {
       defaultBearingParty: defaultBearingParty !== undefined ? defaultBearingParty : (option.defaultBearingParty || ''),
       defaultPaymentMethod: defaultPaymentMethod !== undefined ? defaultPaymentMethod : (option.defaultPaymentMethod || ''),
       order: order !== undefined ? order : (option.order ?? 0),
+      description: description !== undefined ? description : (option.description || ''),
+      initialPayerRule: initialPayerRule !== undefined ? initialPayerRule : (option.initialPayerRule || ''),
+      initialPayerSource: initialPayerSource !== undefined ? initialPayerSource : (option.initialPayerSource || ''),
+      finalCostBearerRule: finalCostBearerRule !== undefined ? finalCostBearerRule : (option.finalCostBearerRule || ''),
+      eligibleBearerTypes: eligibleBearerTypes !== undefined ? (Array.isArray(eligibleBearerTypes) ? eligibleBearerTypes : []) : (option.eligibleBearerTypes || []),
+      requireReceipt: requireReceipt !== undefined ? Boolean(requireReceipt) : Boolean(option.requireReceipt),
+      applyPostageLimit: applyPostageLimit !== undefined ? Boolean(applyPostageLimit) : Boolean(option.applyPostageLimit),
+      allowFreeExpenseName: allowFreeExpenseName !== undefined ? Boolean(allowFreeExpenseName) : Boolean(option.allowFreeExpenseName),
+      additionalFields: additionalFields !== undefined ? (Array.isArray(additionalFields) ? additionalFields : []) : (option.additionalFields || []),
       updatedAt: new Date()
     };
 

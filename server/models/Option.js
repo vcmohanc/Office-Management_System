@@ -8,7 +8,16 @@ const optionSchema = new mongoose.Schema({
   defaultAdvancerCategory: { type: String, default: '' },
   defaultBearingParty: { type: String, default: '' },
   defaultPaymentMethod: { type: String, default: '' },
-  order: { type: Number, default: 0 }
+  order: { type: Number, default: 0 },
+  description: { type: String, default: '' },
+  initialPayerRule: { type: String, default: '' },
+  initialPayerSource: { type: String, default: '' },
+  finalCostBearerRule: { type: String, default: '' },
+  eligibleBearerTypes: { type: [String], default: [] },
+  requireReceipt: { type: Boolean, default: false },
+  applyPostageLimit: { type: Boolean, default: false },
+  allowFreeExpenseName: { type: Boolean, default: false },
+  additionalFields: { type: Array, default: [] }
 }, { timestamps: true });
 
 export default mongoose.model('Option', optionSchema);
