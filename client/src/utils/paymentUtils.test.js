@@ -1,6 +1,6 @@
 import test, { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isApprovedForPayment } from './paymentUtils.js';
+import { isApprovedForPayment, getDirection } from './paymentUtils.js';
 
 describe('isApprovedForPayment', () => {
   it('rejects null, undefined, or deleted cases', () => {
@@ -67,6 +67,23 @@ describe('isApprovedForPayment', () => {
         true,
         `Expected status "${status}" to be approved`
       );
+    }
+  });
+});
+
+describe('getDirection', () => {
+  it('pays the staff for 給与上乗せ', () => {
+    assert.equal(getDirection('salary_addition'), 'ADD');
+  });
+
+  it('collects from the staff for 給与天引き types', () => {
+    assert.equal(getDirection('salary_deduction'), 'DEDUCT');
+    assert.equal(getDirection('farm_deduction_salary_deduction'), 'DEDUCT');
+  });
+
+  it('has no payroll step for farm and internal types', () => {
+    for (const type of ['client_invoice', 'farm_deduction', 'internal_reimbursement', 'vc_expense', 'direct_transfer', '']) {
+      assert.equal(getDirection(type), 'NONE');
     }
   });
 });

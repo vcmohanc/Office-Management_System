@@ -1,6 +1,5 @@
 import accepts from 'accepts';
 import zlib from 'zlib';
-import zstd from '@skhaz/zstd';
 
 const MIN_LENGTH = 1024; // 1 KB
 const COMPRESSIBLE_TYPE = /text|javascript|json|xml|svg|font/i;
@@ -64,7 +63,9 @@ export const compressionMiddleware = (req, res, next) => {
     try {
       if (method === 'zstd') {
         // Fast level 3 for dynamic payloads
-        const compressed = zstd.compressSync(buffer, 3);
+        const compressed = zlib.zstdCompressSync(buffer, {
+          params: { [zlib.constants.ZSTD_c_compressionLevel]: 3 }
+        });
         return originalSend.call(this, compressed);
       } else if (method === 'br') {
         // Fast level 4

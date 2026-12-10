@@ -22,9 +22,9 @@ export const getPaymentProcessLabel = (val) => {
   if (match) return match.label;
 
   const low = v.toLowerCase();
-  if (low.includes('deduction') || low.includes('控除')) return '給与控除 (Salary deduction)';
-  if (low.includes('addition') || low.includes('加算')) return '給与加算 (Addition to salary)';
-  if (low.includes('invoice') || low.includes('請求')) return '顧客請求 (Invoice from client company)';
+  if (low.includes('deduction') || low.includes('控除') || low.includes('天引')) return '給与天引き (Payroll deduction)';
+  if (low.includes('addition') || low.includes('加算') || low.includes('上乗')) return '給与上乗せ (Payroll addition)';
+  if (low.includes('invoice') || low.includes('請求')) return '農家へ請求 (Invoice to farm)';
   if (low.includes('transfer') || low.includes('振込')) return '銀行振込 (Transfer to person concerned)';
   return val;
 };
@@ -187,6 +187,26 @@ export const getPaymentMethodsForProcessType = (processType = '', isHost = false
   }
 
   const pt = String(processType).trim().toLowerCase();
+  if (pt === 'farm_deduction') {
+    return [
+      { value: '相殺処理', label: '相殺処理 (Deduct from farm payment)' },
+      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
+    ];
+  }
+  if (pt === 'internal_reimbursement') {
+    return [
+      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
+      { value: '小口現金', label: '小口現金 (Petty Cash)' },
+      { value: '給与加算', label: '給与加算 (Addition to salary)' },
+    ];
+  }
+  if (pt === 'vc_expense') {
+    return [
+      { value: '法人カード', label: '法人カード (Corporate Card)' },
+      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
+      { value: '小口現金', label: '小口現金 (Petty Cash)' },
+    ];
+  }
   if (pt === 'salary_deduction' || pt.includes('deduction') || pt.includes('控除')) {
     return [
       { value: '給与控除', label: '給与控除 (Deduction from salary)' },
@@ -302,6 +322,22 @@ const normalizeCaseRecord = (c, partners = []) => {
     expense期間End: c.expense期間End || c.expense_period_end || c.createdAt
   };
 };
+
+// 実費・上限・処理金額 for records registered under a limit (処理金額 = MIN(実費, 上限)).
+const LimitedAmountNote = ({ record }) => {
+  if (record?.limit_amount == null || record?.actual_amount == null) return null;
+  return (
+    <div className="mt-1 text-[11px] leading-snug text-gray-500">
+      実費 ¥{Number(record.actual_amount).toLocaleString()} ／ 上限 ¥{Number(record.limit_amount).toLocaleString()}
+      <br />
+      <span className="font-semibold text-gray-700">処理金額 ¥{Number(record.expense_amount ?? 0).toLocaleString()}</span>
+    </div>
+  );
+};
+
+// A record is a claim (スタッフ経費精算, /api/claims) when it carries a claim id.
+// advancerCategory 'Staff' is not enough: ordinary cases advanced by staff are also 'Staff'.
+const isClaimRecord = (c) => Boolean(c?.claim_id || c?.claimId || c?._isClaim);
 
 export default function PaymentStatus() {
   const { caseId } = useParams();
@@ -586,7 +622,8 @@ export default function PaymentStatus() {
     }
 
     for (const currentCase of casesToProcess) {
-      const totalTerms = currentCase.installmentPlan ? (currentCase.installmentPlan.match(/\d+/) ? parseInt(currentCase.installmentPlan.match(/\d+/)[0], 10) : 1) : 1;
+      const planText = String(currentCase.installment_plan || currentCase.installmentPlan || '');
+      const totalTerms = currentCase.installment_count || (planText.match(/\d+/) ? parseInt(planText.match(/\d+/)[0], 10) : 1);
       const totalAmt = currentCase.finalTotal || currentCase.totalExpense || 0;
       const baseAmt = Math.round(totalAmt / totalTerms);
       const isLastTerm = ((currentCase.paidTerms || 0) + 1) >= totalTerms;
@@ -620,7 +657,7 @@ export default function PaymentStatus() {
       };
 
       try {
-        const endpoint = currentCase.advancerCategory === 'Staff' ? `/api/claims/${currentCase._id}/settle` : `/api/cases/${currentCase._id}/settle`;
+        const endpoint = isClaimRecord(currentCase) ? `/api/claims/${currentCase._id}/settle` : `/api/cases/${currentCase._id}/settle`;
         const response = await apiFetch(endpoint, {
           method: 'POST',
           body: JSON.stringify(payload),
@@ -670,7 +707,7 @@ export default function PaymentStatus() {
     const confirmed = await toastConfirm(`Are you sure you want to delete ${displayId}?`);
     if (!confirmed) return;
     try {
-      const endpoint = caseObj.advancerCategory === 'Staff' ? `/api/claims/${caseObj._id}` : `/api/cases/${caseObj._id}`;
+      const endpoint = isClaimRecord(caseObj) ? `/api/claims/${caseObj._id}` : `/api/cases/${caseObj._id}`;
       const response = await apiFetch(endpoint, {
         method: 'DELETE',
       });
@@ -1359,7 +1396,10 @@ export default function PaymentStatus() {
                         <div className="text-[11px] text-gray-400 mt-0.5">{c.farmLocation || '—'}</div>
                       </td>
                     )}
-                    <td className="py-4 px-6 text-gray-600">{getExpenseTypeJapanese(c.expenseType)}</td>
+                    <td className="py-4 px-6 text-gray-600">
+                      {getExpenseTypeJapanese(c.expenseType)}
+                      <LimitedAmountNote record={c} />
+                    </td>
                     <td className="py-4 px-6 font-bold text-[#162D50]">{c.currency === 'JPY' ? '¥' : '$'}{Math.round(get残りBalance(c)).toLocaleString()}</td>
                     <td className="py-4 px-6">
                       <span className={`px-2 py-1 rounded-full text-xs font-medium border ${
@@ -1521,7 +1561,7 @@ export default function PaymentStatus() {
                         {/* 5-column terms grid */}
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                           <div>
-                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-1 text-gray-400">支払処理タイプ</label>
+                            <label className="block text-[10px] font-bold uppercase tracking-widest mb-1 text-gray-400">処理区分</label>
                             <div className="font-mono text-sm font-semibold text-[#162D50]">
                               {getPaymentProcessLabel(c.payment_process_type || c.payment_process_types || c.advancerName)}
                             </div>
@@ -1594,7 +1634,7 @@ export default function PaymentStatus() {
                 <div className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3">支払い詳細</div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-widest mb-1 text-gray-400">支払処理タイプ</label>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest mb-1 text-gray-400">処理区分</label>
                     <div className="font-mono text-sm">{getPaymentProcessLabel(selectedCase?.payment_process_type || selectedCase?.payment_process_types || selectedCase?.advancerName)}</div>
                   </div>
                   <div>
@@ -1684,7 +1724,7 @@ export default function PaymentStatus() {
                   <div className="text-xs font-bold uppercase tracking-widest text-gray-500">支払いを記録</div>
                   {selectedCase && (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-xs text-[#162D50]">
-                      <span className="text-[10px] uppercase font-bold text-gray-500">支払処理タイプ:</span>
+                      <span className="text-[10px] uppercase font-bold text-gray-500">処理区分:</span>
                       <span className="font-mono font-semibold">
                         {getPaymentProcessLabel(selectedCase.payment_process_type || selectedCase.payment_process_types || selectedCase.advancerName)}
                       </span>
@@ -2280,7 +2320,7 @@ export default function PaymentStatus() {
               <div key={c._id} className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
                 <div className="flex justify-between items-start mb-3">
                   <span className="text-xs font-mono text-gray-500">
-                    {c.advancerCategory === 'Staff' ? '#CLM-' : '#CAS-'}{c._id.slice(-6).toUpperCase()}
+                    {c.case_id || c.claim_id || `${isClaimRecord(c) ? '#CLM-' : '#CAS-'}${String(c._id).slice(-6).toUpperCase()}`}
                   </span>
                   <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${
                     displayStatus === '保留中' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
@@ -2371,7 +2411,7 @@ export default function PaymentStatus() {
                 return (
                   <tr key={c._id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="py-4 px-6 text-gray-600">
-                      {c.advancerCategory === 'Staff' ? '#CLM-' : '#CAS-'}{c._id.slice(-6).toUpperCase()}
+                      {c.case_id || c.claim_id || `${isClaimRecord(c) ? '#CLM-' : '#CAS-'}${String(c._id).slice(-6).toUpperCase()}`}
                     </td>
                     <td className="py-4 px-6 text-gray-600">
                       {new Date(c.expense期間Start).toLocaleDateString('en-US')}
@@ -2397,7 +2437,10 @@ export default function PaymentStatus() {
                     ) : (
                       <td className="py-4 px-6 text-gray-800">{c.staffName}</td>
                     )}
-                    <td className="py-4 px-6 text-gray-600">{getExpenseTypeJapanese(c.expenseType)}</td>
+                    <td className="py-4 px-6 text-gray-600">
+                      {getExpenseTypeJapanese(c.expenseType)}
+                      <LimitedAmountNote record={c} />
+                    </td>
                     <td className="py-4 px-6 font-bold text-gray-800">
                       {c.currency === 'JPY' ? '¥' : '$'}{Math.round(get残りBalance(c)).toLocaleString()}
                     </td>

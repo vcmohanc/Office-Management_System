@@ -26,8 +26,8 @@ export const EXPENSE_RULES_MAPPING = {
     bearingParty: 'Service staff',
   },
   'Waiting Dormitory Fee': {
-    advancerCategory: 'Service staff',
-    bearingParty: 'VC',
+    advancerCategory: 'VC',
+    bearingParty: 'Service staff',
   },
   'Equipment / Consumable Items': {
     advancerCategory: 'VC',
@@ -95,9 +95,13 @@ export const optionLabelJP = {
   'Host Company': 'ホスト企業',
 
   // Payment / Settlement / Collection Methods
-  'salary_addition': '給与加算',
-  'salary_deduction': '給与控除',
-  'client_invoice': '顧客請求',
+  'salary_addition': '給与上乗せ',
+  'salary_deduction': '給与天引き',
+  'client_invoice': '農家へ請求',
+  'farm_deduction': '農家控除',
+  'farm_deduction_salary_deduction': '農家控除＋給与天引き',
+  'internal_reimbursement': '社内立替精算',
+  'vc_expense': 'VC経費',
   'direct_transfer': '銀行振込',
   'bank_transfer': '銀行振込',
   'Bank Transfer': '銀行振込',
@@ -117,6 +121,7 @@ export const optionLabelJP = {
   '相殺処理': '相殺処理',
   '直接集金': '直接集金',
   '農場への直接回収': '農場への直接回収',
+  '経費処理': '経費処理',
 
   // Statuses
   'Pending': '保留中',
@@ -255,25 +260,94 @@ export function normalizeOptionValue(optionsList = [], currentValue = '', fallba
 }
 
 /**
- * Derives the payment method based on payer and bearer.
+ * Classifies a 立替者 / 負担先 value into one of the four parties used by the spec:
+ * STAFF (サービススタッフ), SUPPORT (サポートスタッフ・社内ユーザー), VC, FARM (農家・クライアント).
+ * Returns '' when the value is empty or not a concrete party (e.g. 'Select for each project').
+ * Keep in sync with server/utils/processType.js.
+ */
+export function classifyParty(party = '') {
+  const p = String(party || '').trim().toLowerCase();
+  if (!p) return '';
+  if (p.includes('support') || p.includes('サポート') || p.includes('社内')) return 'SUPPORT';
+  if (p.includes('staff') || p.includes('スタッフ')) return 'STAFF';
+  if (p === 'vc' || p.startsWith('vc ') || p.includes('(vc') || p === 'office' || p === 'オフィス') return 'VC';
+  if (isFarmParty(p) || p.includes('農家')) return 'FARM';
+  return '';
+}
+
+/**
+ * 処理区分 decided from 立替者 × 負担先 (EN spec 「Automatic Processing Determination」, 要件定義 パターン).
+ * Keep in sync with server/utils/processType.js.
+ */
+export const PROCESS_TYPE_RULES = [
+  { advancer: 'VC', bearer: 'STAFF', value: 'salary_deduction' },
+  { advancer: 'STAFF', bearer: 'VC', value: 'salary_addition' },
+  { advancer: 'VC', bearer: 'FARM', value: 'client_invoice' },
+  { advancer: 'FARM', bearer: 'VC', value: 'farm_deduction' },
+  { advancer: 'FARM', bearer: 'STAFF', value: 'farm_deduction_salary_deduction' },
+  { advancer: 'SUPPORT', bearer: 'VC', value: 'internal_reimbursement' },
+  { advancer: 'VC', bearer: 'VC', value: 'vc_expense' },
+];
+
+/**
+ * Determines the 処理区分 for a 立替者 × 負担先 pair.
+ * Rules saved in 経費設定 → 処理区分 (PaymentType options with 立替者 and 負担先) come first;
+ * a saved rule for a standard value replaces that value's built-in pair.
+ * @param {string} advancer - 立替者カテゴリ
+ * @param {string} bearer - 負担先
+ * @param {Array} paymentTypeOptions - PaymentType options from the DB
+ * @returns {string} The 処理区分 value, or '' when the pair has no rule
+ */
+export function determineProcessType(advancer = '', bearer = '', paymentTypeOptions = []) {
+  const a = classifyParty(advancer);
+  const b = classifyParty(bearer);
+  if (!a || !b) return '';
+
+  const dbRules = (Array.isArray(paymentTypeOptions) ? paymentTypeOptions : [])
+    .filter(opt => opt && opt.value && opt.isActive !== false && opt.defaultAdvancerCategory && opt.defaultBearingParty)
+    .map(opt => ({
+      advancer: classifyParty(opt.defaultAdvancerCategory),
+      bearer: classifyParty(opt.defaultBearingParty),
+      value: opt.value
+    }))
+    .filter(rule => rule.advancer && rule.bearer);
+  const overridden = new Set(dbRules.map(rule => rule.value));
+  const rules = [...dbRules, ...PROCESS_TYPE_RULES.filter(rule => !overridden.has(rule.value))];
+
+  return rules.find(rule => rule.advancer === a && rule.bearer === b)?.value || '';
+}
+
+/**
+ * Backward-compatible name for determineProcessType without DB rules.
  * @param {string} payer - Advancer Category
  * @param {string} bearer - Bearing Party
- * @returns {string} The payment processing type string
+ * @returns {string} The 処理区分 value, or '' when the pair has no rule
  */
 export function getPaymentMethod(payer = '', bearer = '') {
-  const p = (payer || '').toLowerCase().trim();
-  const b = (bearer || '').toLowerCase().trim();
+  return determineProcessType(payer, bearer);
+}
 
-  if (p === 'vc' && (b === 'farm' || b.includes('farm') || b.includes('ファーム') || b.includes('クライアント') || b.includes('client'))) {
-    return 'direct_transfer';
-  }
-  if (b.includes('service staff') || b === 'servicestaff' || b.includes('staff') || b.includes('スタッフ')) {
-    return 'salary_deduction';
-  }
-  if (p.includes('service staff') || p === 'servicestaff' || p.includes('staff') || p.includes('スタッフ')) {
-    return 'salary_addition';
-  }
-  return 'client_invoice';
+/**
+ * Display label of a 処理区分: the name edited in 経費設定 → 処理区分 if any, else the standard name.
+ * @param {string} value - 処理区分 value
+ * @param {Array} paymentTypeOptions - PaymentType options from the DB
+ * @returns {string}
+ */
+export function getProcessTypeLabel(value = '', paymentTypeOptions = []) {
+  if (!value) return '';
+  const saved = (Array.isArray(paymentTypeOptions) ? paymentTypeOptions : []).find(opt => opt && opt.value === value && opt.label);
+  return saved ? (toJP(saved.label) || saved.label) : toJP(value);
+}
+
+/**
+ * Groups a 処理区分 for the processing screens: スタッフ / クライアント（農家） / その他.
+ * @param {string} processType
+ * @returns {'staff' | 'farm' | 'other'}
+ */
+export function getProcessTypeGroup(processType = '') {
+  if (['salary_deduction', 'salary_addition'].includes(processType)) return 'staff';
+  if (['client_invoice', 'farm_deduction', 'farm_deduction_salary_deduction'].includes(processType)) return 'farm';
+  return 'other';
 }
 
 /**
@@ -284,9 +358,8 @@ export function getPaymentMethod(payer = '', bearer = '') {
  * @param {Array} expenseOptions - Optional list of ExpenseType option objects from DB (with configured defaults)
  * @returns {Object|null} An object containing the auto-filled fields
  */
-export function getAutoFill(expenseKey, availableAdvancers = [], availableBearers = [], expenseOptions = []) {
+export function getAutoFill(expenseKey, availableAdvancers = [], availableBearers = [], expenseOptions = [], paymentTypeOptions = []) {
   let rule = null;
-  let customPaymentMethod = null;
 
   // 1. Dynamic rule configured on the expense type option itself
   if (Array.isArray(expenseOptions) && expenseOptions.length > 0) {
@@ -295,14 +368,11 @@ export function getAutoFill(expenseKey, availableAdvancers = [], availableBearer
       o.label === expenseKey ||
       (o.value && (expenseKey || '').trim() && o.value.toLowerCase() === expenseKey.trim().toLowerCase())
     );
-    if (opt && (opt.defaultAdvancerCategory || opt.defaultBearingParty || opt.defaultPaymentMethod)) {
+    if (opt && (opt.defaultAdvancerCategory || opt.defaultBearingParty)) {
       rule = {
         advancerCategory: opt.defaultAdvancerCategory || '',
         bearingParty: opt.defaultBearingParty || ''
       };
-      if (opt.defaultPaymentMethod) {
-        customPaymentMethod = opt.defaultPaymentMethod;
-      }
     }
   }
 
@@ -334,7 +404,8 @@ export function getAutoFill(expenseKey, availableAdvancers = [], availableBearer
       if (match) bearParty = match.value;
     }
 
-    const advancerName = customPaymentMethod || getPaymentMethod(advCat, bearParty);
+    // 処理区分 is decided from 立替者 × 負担先 only (EN spec: the registrant does not choose it)
+    const advancerName = determineProcessType(advCat, bearParty, paymentTypeOptions);
     return {
       advancerCategory: advCat,
       bearingParty: bearParty,
@@ -409,20 +480,97 @@ export function calculateSuggestedExpenseCost({
 }
 
 /**
+ * Registration settings of an expense type from 経費設定 (費用種別マスタ).
+ * Missing settings keep the old behaviour: active, amount required, no attachment rule, no extra fields.
+ * @param {string} expenseType - ExpenseType value
+ * @param {Array} expenseOptions - ExpenseType options from the DB
+ */
+export function getExpenseTypeSettings(expenseType = '', expenseOptions = []) {
+  const opt = (Array.isArray(expenseOptions) ? expenseOptions : []).find(o => o && (o.value === expenseType || o.label === expenseType));
+  return {
+    isActive: opt?.isActive !== false,
+    amountRequired: opt?.amountRequired !== false,
+    requireReceipt: Boolean(opt?.requireReceipt),
+    allowFreeExpenseName: Boolean(opt?.allowFreeExpenseName),
+    additionalFields: (Array.isArray(opt?.additionalFields) ? opt.additionalFields : [])
+      .filter(f => f && String(f.name || '').trim())
+  };
+}
+
+/** Choices of a 選択肢 additional field, written comma-separated in 経費設定. */
+export function parseFieldChoices(choices) {
+  if (Array.isArray(choices)) return choices.map(c => String(c).trim()).filter(Boolean);
+  return String(choices || '').split(/[,、，]/).map(c => c.trim()).filter(Boolean);
+}
+
+/** Additional field values to save on a case / claim: [{ name, type, value }]. */
+export function buildAdditionalFieldValues(fields = [], values = {}) {
+  return (Array.isArray(fields) ? fields : []).map(f => ({
+    name: String(f.name).trim(),
+    type: f.type || 'テキスト',
+    value: values?.[f.name] ?? ''
+  }));
+}
+
+/** Name of the first required additional field left empty, or ''. */
+export function findMissingRequiredField(fields = [], values = {}) {
+  const missing = (Array.isArray(fields) ? fields : []).find(f => f.required && String(values?.[f.name] ?? '').trim() === '');
+  return missing ? String(missing.name).trim() : '';
+}
+
+/**
+ * Whether 処理金額 = MIN(実費, 上限) applies to an expense type: the type's 「郵送費上限を適用する」 setting.
+ * When the setting was never saved, only 郵便料金 (Postage) is limited.
+ * Keep in sync with isExpenseLimitApplied in server/utils/amountHelper.js.
+ * @param {string} expenseType - ExpenseType value
+ * @param {Array} expenseOptions - ExpenseType options from the DB
+ * @returns {boolean}
+ */
+export function isExpenseLimitApplied(expenseType = '', expenseOptions = []) {
+  const opt = (Array.isArray(expenseOptions) ? expenseOptions : []).find(o => o && (o.value === expenseType || o.label === expenseType));
+  if (opt && typeof opt.applyPostageLimit === 'boolean') return opt.applyPostageLimit;
+  return expenseType === 'Postage';
+}
+
+/**
+ * 処理金額 = MIN(実費, 上限) when the limit applies (EN spec 5); otherwise the actual cost.
+ * @param {number|string} actualAmount - 実費 entered by the registrant
+ * @param {number|string} limitAmount - 上限 (route-based rate); 0 or empty = no limit known
+ * @param {boolean} applies - whether the expense type is limited
+ * @returns {{ actual: number, limit: number|null, processing: number, excess: number }}
+ */
+export function applyExpenseLimit(actualAmount, limitAmount, applies = true) {
+  const toNum = (v) => Number(String(v ?? '').replace(/,/g, '')) || 0;
+  const actual = toNum(actualAmount);
+  const limit = toNum(limitAmount);
+  if (!applies || limit <= 0) return { actual, limit: null, processing: actual, excess: 0 };
+  return { actual, limit, processing: Math.min(actual, limit), excess: Math.max(0, actual - limit) };
+}
+
+/**
  * Standard Payment Processing Type options for select inputs.
  */
 export const PAYMENT_PROCESSING_OPTIONS = [
-  { value: 'salary_deduction', label: '給与控除 (Salary deduction)' },
-  { value: 'salary_addition', label: '給与加算 (Addition to salary)' },
-  { value: 'client_invoice', label: '顧客請求 (Invoice from client company)' },
-  { value: 'direct_transfer', label: '銀行振込 (Transfer to person concerned)' },
+  { value: 'salary_deduction', label: '給与天引き (Payroll deduction)' },
+  { value: 'salary_addition', label: '給与上乗せ (Payroll addition)' },
+  { value: 'client_invoice', label: '農家へ請求 (Invoice to farm)' },
+  { value: 'farm_deduction', label: '農家控除 (Deduction from farm payment)' },
+  { value: 'farm_deduction_salary_deduction', label: '農家控除＋給与天引き (Farm deduction + payroll deduction)' },
+  { value: 'internal_reimbursement', label: '社内立替精算 (Internal reimbursement)' },
+  { value: 'vc_expense', label: 'VC経費 (VC operating expense)' },
+  { value: 'direct_transfer', label: '銀行振込 (Transfer to person concerned / 旧データ)' },
 ];
 
 /**
  * Combines standard payment processing options with custom payment types from DB.
  */
 export function getMergedPaymentOptions(customPaymentTypes = []) {
-  const merged = [...PAYMENT_PROCESSING_OPTIONS];
+  const custom = Array.isArray(customPaymentTypes) ? customPaymentTypes : [];
+  // A DB record with a standard value overrides that standard entry's label (edited in 経費設定 → 処理区分)
+  const merged = PAYMENT_PROCESSING_OPTIONS.map(std => {
+    const override = custom.find(opt => opt && opt.value === std.value && opt.label);
+    return override ? { value: std.value, label: toJP(override.label) || override.label } : std;
+  });
   const seen = new Set(PAYMENT_PROCESSING_OPTIONS.map(o => o.value));
   if (Array.isArray(customPaymentTypes)) {
     for (const opt of customPaymentTypes) {
@@ -439,7 +587,7 @@ export function getMergedPaymentOptions(customPaymentTypes = []) {
 }
 
 /**
- * Dependency mapping: Payment Processing Type (支払処理タイプ) → Allowed Collection Methods (回収方法).
+ * Dependency mapping: Payment Processing Type (処理区分) → Allowed Collection Methods (回収方法).
  */
 export const PAYMENT_TO_COLLECTION_MAP = {
   'salary_deduction': [
@@ -461,6 +609,21 @@ export const PAYMENT_TO_COLLECTION_MAP = {
     { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
     { value: '直接集金', label: '直接集金 (Direct Collection)' },
     { value: '給与控除', label: '給与控除 (Deduction from salary)' }
+  ],
+  'farm_deduction': [
+    { value: '相殺処理', label: '相殺処理 (Deduct from farm payment)' },
+    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' }
+  ],
+  'farm_deduction_salary_deduction': [
+    { value: '給与控除', label: '給与控除 (Deduction from salary)' },
+    { value: '相殺処理', label: '相殺処理 (Deduct from farm payment)' }
+  ],
+  'internal_reimbursement': [
+    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
+    { value: '給与加算', label: '給与加算 (Payroll Addition)' }
+  ],
+  'vc_expense': [
+    { value: '経費処理', label: '経費処理 (VC expense)' }
   ]
 };
 

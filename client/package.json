@@ -11,7 +11,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@skhaz/zstd": "^1.0.21",
     "@tailwindcss/vite": "^4.3.3",
     "autoprefixer": "^10.5.4",
     "fzstd": "^0.1.1",

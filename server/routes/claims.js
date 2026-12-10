@@ -3,11 +3,14 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import Claim from '../models/Claim.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
-import { validateBackendExpenseAmount } from '../utils/amountHelper.js';
+import { applyLimitToRegistration } from '../utils/amountHelper.js';
 import { expenseRules, isHostCompanyPairing, isValidCollectionMethodForPairing } from '../utils/expenseRules.js';
 import { caseEvents } from '../events.js';
 import Settlement from '../models/Settlement.js';
 import User from '../models/User.js';
+import { saveWithSequentialId } from '../utils/sequentialId.js';
+import { resolveProcessType, PROCESS_TYPE_ERROR_MESSAGE } from '../utils/processType.js';
+import { checkExpenseTypeRules } from '../utils/expenseTypeRules.js';
 
 const router = express.Router();
 
@@ -81,9 +84,16 @@ const claimSchemaZod = z.object({
 
   expense_type: z.string().min(1, 'Expense type is required').max(100),
   advancer_category: z.string().min(1, 'Advancer category is required').max(100),
-  payment_process_types: z.string().min(1, 'Payment processing type is required').max(100),
+  payment_process_types: z.string().max(100).optional(), // decided on the server from 立替者 × 負担先
   bearing_party: z.string().min(1, 'Bearing party is required').max(100),
   expense_amount: z.number().min(0),
+  actual_amount: z.number().min(0).optional().nullable(), // 実費
+  limit_amount: z.number().min(0).optional().nullable(), // 上限 shown on the screen
+  additional_fields: z.array(z.object({
+    name: z.string().max(100),
+    type: z.string().max(20).optional(),
+    value: z.union([z.string().max(1000), z.number()]).optional().nullable()
+  })).max(30).optional(),
   expense_period_start: z.string().optional().nullable(),
   expense_period_end: z.string().optional().nullable(),
   bill_receipt_url: z.array(z.string().max(500)).optional(),
@@ -103,6 +113,7 @@ const claimSchemaZod = z.object({
   installment_count: z.number().min(1),
   collection_start_month: z.string().min(1, 'Collection start month is required').max(20),
   monthly_deduction: z.number().min(0),
+  labor_consent: z.boolean().optional(),
   isHostCompanyCase: z.boolean().optional(),
   hasAccountNotification: z.boolean().optional(),
   hasSupportNotification: z.boolean().optional(),
@@ -122,45 +133,21 @@ router.post('/', requireRole('admin', 'support'), async (req, res) => {
     const validatedData = claimSchemaZod.parse(req.body);
 
 
-    if (validatedData.expense_type === 'others') {
-      if (!validatedData.advancer_category || !validatedData.bearing_party || !validatedData.payment_process_types) {
-        return res.status(400).json({ message: '「その他」を選択した場合は、立替者カテゴリ、負担先、支払処理タイプをすべて指定してください。' });
-      }
+    // 経費設定 (費用種別マスタ): 有効/無効・金額必須・添付必須・必須の追加入力項目
+    const typeRuleError = await checkExpenseTypeRules(validatedData, validatedData.bill_receipt_url);
+    if (typeRuleError) {
+      return res.status(400).json({ message: typeRuleError });
     }
 
-    const validation = await validateBackendExpenseAmount(
-      validatedData.expense_type, 
-      validatedData.expense_amount, 
-      {
-        sender: validatedData.sender,
-        recipient: validatedData.recipient,
-        departure: validatedData.departure,
-        destination: validatedData.destination,
-        transport_method: validatedData.transport_method
-      }
-    );
-    if (!validation.isValid) {
-      return res.status(400).json({ message: `Entered amount exceeds the suggested amount of ¥${validation.expected.toLocaleString()}` });
+    // 処理区分 is decided here from 立替者 × 負担先; a value sent by the client is not trusted
+    const processType = await resolveProcessType(validatedData.advancer_category, validatedData.bearing_party);
+    if (!processType) {
+      return res.status(400).json({ message: PROCESS_TYPE_ERROR_MESSAGE });
     }
+    validatedData.payment_process_types = processType;
 
-    const today = new Date();
-    const year = today.getFullYear();
-    
-    // Find the highest sequence number for this year
-    const lastClaim = await Claim.findOne({
-      claim_id: new RegExp(`^CLM-${year}-`)
-    }).sort({ claim_id: -1 });
-    
-    let nextCount = 1;
-    if (lastClaim && lastClaim.claim_id) {
-      const match = lastClaim.claim_id.match(/CLM-\d{4}-(\d{4})/);
-      if (match) {
-        nextCount = parseInt(match[1], 10) + 1;
-      }
-    }
-    
-    const sequenceNumber = nextCount.toString().padStart(4, '0');
-    const claim_id = `CLM-${year}-${sequenceNumber}`;
+    // 郵送費など: 処理金額 = MIN(実費, 上限). Over-limit amounts are accepted; only the limit is processed.
+    await applyLimitToRegistration(validatedData, ['total_expense_amount', 'final_total_amount']);
 
     const hostCompanyPairing = isHostCompanyPairing(validatedData.advancer_category, validatedData.bearing_party);
     if (hostCompanyPairing) {
@@ -172,16 +159,22 @@ router.post('/', requireRole('admin', 'support'), async (req, res) => {
       }
     }
 
-    const newClaim = new Claim({
-      ...validatedData,
+    // labor_consent (checkbox) is stored as consentRecorded / consentDate
+    const { labor_consent, ...claimFields } = validatedData;
+    if (labor_consent) {
+      claimFields.consentRecorded = true;
+      claimFields.consentDate = new Date();
+    }
+
+    // claim_id is auto-numbered (CLM-YYYY-NNNN); retried if two registrations race for the same number
+    const savedClaim = await saveWithSequentialId(Claim, 'claim_id', 'CLM', (claim_id) => ({
+      ...claimFields,
       claim_id,
       registered_by: req.user?.username || validatedData.registered_by || 'support_user',
       registered_by_role: req.user?.role || validatedData.registered_by_role || 'support',
       status: 'Pending',
       hasAccountNotification: true
-    });
-
-    const savedClaim = await newClaim.save();
+    }));
     caseEvents.emit('CASE_REGISTERED', savedClaim);
     res.status(201).json(savedClaim);
   } catch (error) {
@@ -233,6 +226,19 @@ router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) 
           });
         }
       }
+    }
+
+    if (validatedData.advancer_category || validatedData.bearing_party) {
+      const processType = await resolveProcessType(
+        validatedData.advancer_category || existing.advancer_category,
+        validatedData.bearing_party || existing.bearing_party
+      );
+      if (!processType) {
+        return res.status(400).json({ message: PROCESS_TYPE_ERROR_MESSAGE });
+      }
+      validatedData.payment_process_types = processType;
+    } else if (req.user.role === 'support') {
+      delete validatedData.payment_process_types;
     }
 
     const updatedClaim = await Claim.findOneAndUpdate(

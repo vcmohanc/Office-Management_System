@@ -25,11 +25,6 @@ export const expenseRules = {
     advancerName: 'salary_deduction'
   },
   'Waiting Dormitory Fee': {
-    advancerCategory: 'Service Staff',
-    bearingParty: 'VC',
-    advancerName: 'salary_addition'
-  },
-  'Accommodation cost': {
     advancerCategory: 'VC',
     bearingParty: 'Service Staff',
     advancerName: 'salary_deduction'

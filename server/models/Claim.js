@@ -18,6 +18,9 @@ const claimSchema = new mongoose.Schema({
   payment_process_types: { type: String, default: '' },
   bearing_party: { type: String, required: true },
   expense_amount: { type: Number, required: true },
+  actual_amount: { type: Number }, // 実費 (what was paid)
+  limit_amount: { type: Number }, // 上限 when MIN(実費, 上限) applied; expense_amount holds the 処理金額
+  additional_fields: { type: Array, default: [] }, // 追加入力項目 of the expense type: [{ name, type, value }]
   expense_period_start: { type: Date, default: null },
   expense_period_end: { type: Date, default: null },
   sender: { type: String, default: '' },

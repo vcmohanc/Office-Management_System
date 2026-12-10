@@ -1,0 +1,63 @@
+[{
+  "_id": {
+    "$oid": "6ac9ed5b2ed00247831d3f72"
+  },
+  "caseId": "6ac9ed5b2ed00247831d3f6f",
+  "termNumber": 1,
+  "dueMonth": "2001-01",
+  "scheduledAmount": 10,
+  "paidAmount": 0,
+  "deductionAmount": 0,
+  "deductionReason": null,
+  "status": "PENDING",
+  "transactionRef": null,
+  "__v": 0,
+  "createdAt": {
+    "$date": "2026-10-10T07:46:35.748Z"
+  },
+  "updatedAt": {
+    "$date": "2026-10-10T07:46:35.748Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6acda2bb3a323f3f11418d97"
+  },
+  "caseId": "6acda2bb3a323f3f11418d94",
+  "termNumber": 1,
+  "dueMonth": "2001-01",
+  "scheduledAmount": 530,
+  "paidAmount": 0,
+  "deductionAmount": 0,
+  "deductionReason": null,
+  "status": "PENDING",
+  "transactionRef": null,
+  "__v": 0,
+  "createdAt": {
+    "$date": "2026-10-13T03:17:15.267Z"
+  },
+  "updatedAt": {
+    "$date": "2026-10-13T03:17:15.267Z"
+  }
+},
+{
+  "_id": {
+    "$oid": "6ad5c97c9e940a7551d6eb12"
+  },
+  "caseId": "6ad5c97c9e940a7551d6eb0f",
+  "termNumber": 1,
+  "dueMonth": "2026-10",
+  "scheduledAmount": 7845,
+  "paidAmount": 0,
+  "deductionAmount": 0,
+  "deductionReason": null,
+  "status": "PENDING",
+  "transactionRef": null,
+  "__v": 0,
+  "createdAt": {
+    "$date": "2026-10-19T07:40:44.520Z"
+  },
+  "updatedAt": {
+    "$date": "2026-10-19T07:40:44.520Z"
+  }
+}]

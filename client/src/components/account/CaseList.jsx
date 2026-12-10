@@ -140,6 +140,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
 
   const [statusFilter, setStatusFilter] = useState('すべてのステータス');
   const [expenseTypeFilter, setExpenseTypeFilter] = useState('すべての種類');
+  const [processFilter, setProcessFilter] = useState('すべての処理区分');
   const [expenseTypeOptions, setExpenseTypeOptions] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilterStart, setDateFilterStart] = useState('');
@@ -384,15 +385,21 @@ export default function CaseList({ setActiveTab: onNavigate }) {
 
     // Map properties back to their correct names based on isClaim
     const payload = {};
+    const editedAmount = parseFloat(editData.total_expense) || 0;
     if (isClaim) {
-      payload.expenseType = editData.expense_type;
-      payload.totalExpense金額 = parseFloat(editData.total_expense);
+      // Claim fields (server/models/Claim.js)
+      payload.expense_type = editData.expense_type;
+      payload.expense_amount = editedAmount;
+      payload.total_expense_amount = editedAmount;
       payload.settlement_method = editData.settlement_method;
       payload.collection_method = editData.collection_method;
       payload.bill_receipt_url = editData.receipts;
     } else {
+      // Case fields: the edited value is the expense amount; the final total adds any carried-over balance
       payload.expense_type = editData.expense_type;
-      payload.final_total_amount = parseFloat(editData.total_expense);
+      payload.expense_amount = editedAmount;
+      payload.total_expense = editedAmount;
+      payload.final_total_amount = editedAmount + (selectedCase.includeBalance ? (selectedCase.previous_unsettled_balance || 0) : 0);
       payload.settlement_method = editData.settlement_method;
       payload.collection_method = editData.collection_method;
       payload.receipts = editData.receipts;
@@ -443,30 +450,30 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       });
       
       if (response.ok) {
-        const newStatus = 'RESUBMITTED';
-        const statusEndpoint = isClaim
-          ? `/api/claims/${selectedCase._id}/status`
-          : `/api/cases/${selectedCase._id}/status`;
-        await apiFetch(statusEndpoint, {
-          method: 'PATCH',
-          body: JSON.stringify({ 
-            status: newStatus, 
-            hasAccountNotification: true, 
-            clearSupportUpdatedFields: true,
-            newMessage: editData.short_note?.trim() ? {
-              text: editData.short_note.trim(),
-              date: new Date().toISOString(),
-              author: noteAuthor
-            } : undefined
-          })
-        });
+        // Only an applicant (support) edit is a resubmission; 経理/admin edits keep the current status.
+        // The note is already saved by the PUT above (payload.messages), so it is not sent again here.
+        const isResubmission = user.role === 'support';
+        const newStatus = isResubmission ? 'RESUBMITTED' : selectedCase.status;
+        if (isResubmission) {
+          const statusEndpoint = isClaim
+            ? `/api/claims/${selectedCase._id}/status`
+            : `/api/cases/${selectedCase._id}/status`;
+          await apiFetch(statusEndpoint, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              status: newStatus,
+              hasAccountNotification: true,
+              clearSupportUpdatedFields: true
+            })
+          });
+        }
 
         const mappedUpdated = {
           ...selectedCase,
           ...payload,
           status: newStatus,
-          displayStatus: '再提出済み',
-          displayTotal: parseFloat(editData.total_expense),
+          displayStatus: isResubmission ? '再提出済み' : selectedCase.displayStatus,
+          displayTotal: editedAmount,
           expense_type: editData.expense_type,
           settlement_method: editData.settlement_method,
           collection_method: editData.collection_method,
@@ -477,13 +484,13 @@ export default function CaseList({ setActiveTab: onNavigate }) {
         };
 
         if (isClaim) {
-          setClaims(prev => prev.map(c => c._id === selectedCase._id ? { ...c, ...payload, status: newStatus, displayStatus: '再提出済み' } : c));
+          setClaims(prev => prev.map(c => c._id === selectedCase._id ? { ...c, ...payload, status: newStatus } : c));
         } else {
-          setCases(prev => prev.map(c => c._id === selectedCase._id ? { ...c, ...payload, status: newStatus, displayStatus: '再提出済み' } : c));
+          setCases(prev => prev.map(c => c._id === selectedCase._id ? { ...c, ...payload, status: newStatus } : c));
         }
         setSelectedCase(mappedUpdated);
         setIsEditing(false);
-        toast.success('再提出しました。');
+        toast.success(isResubmission ? '再提出しました。' : '更新しました。');
       } else {
         console.error('Failed to update record');
         toast.error('更新に失敗しました。');
@@ -744,8 +751,12 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       c.expense_type === expenseTypeFilter || 
       (c.expense_type || '').toLowerCase() === (expenseTypeFilter || '').toLowerCase() ||
       toJP(c.expense_type) === toJP(expenseTypeFilter);
-    return matchesStatus && matchesType;
+    const matchesProcess = processFilter === 'すべての処理区分' || c.collectionTerms?.method === processFilter;
+    return matchesStatus && matchesType && matchesProcess;
   });
+
+  // 処理区分 filter options: the distinct values shown in the 処理区分 column
+  const processOptions = [...new Set(allRecords.map(c => c.collectionTerms?.method).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
 
   const officeCasesCount = baseFiltered.filter(c => c.type === 'Office Case').length;
   const staffCasesCount = baseFiltered.filter(c => c.type === 'Staff Case').length;
@@ -903,6 +914,18 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" />
           </div>
         </div>
+        <div className="w-full sm:w-44">
+          <label className="block text-xs font-bold text-gray-600 mb-1">処理区分</label>
+          <div className="relative">
+            <select value={processFilter} onChange={e => setProcessFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
+              <option value="すべての処理区分">すべての処理区分</option>
+              {processOptions.map(m => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" />
+          </div>
+        </div>
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="w-full sm:w-36">
             <label className="block text-xs font-bold text-gray-600 mb-1">開始日</label>
@@ -913,8 +936,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             <input type="date" value={dateFilterEnd} onChange={e => setDateFilterEnd(e.target.value)} className="w-full px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
           </div>
         </div>
-        {(searchQuery || dateFilterStart || dateFilterEnd || statusFilter !== 'すべてのステータス' || expenseTypeFilter !== 'すべての種類') && (
-          <button onClick={() => { setSearchQuery(''); setDateFilterStart(''); setDateFilterEnd(''); setStatusFilter('すべてのステータス'); setExpenseTypeFilter('すべての種類'); }} className="w-full sm:w-auto bg-gray-100 text-gray-700 px-4 py-2 rounded-md text-sm font-bold hover:bg-gray-200 transition-colors whitespace-nowrap h-[38px]">
+        {(searchQuery || dateFilterStart || dateFilterEnd || statusFilter !== 'すべてのステータス' || expenseTypeFilter !== 'すべての種類' || processFilter !== 'すべての処理区分') && (
+          <button onClick={() => { setSearchQuery(''); setDateFilterStart(''); setDateFilterEnd(''); setStatusFilter('すべてのステータス'); setExpenseTypeFilter('すべての種類'); setProcessFilter('すべての処理区分'); }} className="w-full sm:w-auto bg-gray-100 text-gray-700 px-4 py-2 rounded-md text-sm font-bold hover:bg-gray-200 transition-colors whitespace-nowrap h-[38px]">
             クリア
           </button>
         )}
@@ -1172,6 +1195,23 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                     </span>
                   )}
                 </div>
+                {/* 郵送費など上限のある種別: 実費・上限・処理金額 (処理金額 = MIN(実費, 上限)) */}
+                {selectedCase.limit_amount != null && selectedCase.actual_amount != null && (
+                  <>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-500">実費</span>
+                      <span className="text-gray-800">{selectedCase.currencySymbol}{Number(selectedCase.actual_amount).toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-500">上限</span>
+                      <span className="text-gray-800">{selectedCase.currencySymbol}{Number(selectedCase.limit_amount).toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-500">処理金額</span>
+                      <span className="font-bold text-gray-800">{selectedCase.currencySymbol}{Number(selectedCase.expense_amount ?? 0).toLocaleString()}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 

@@ -25,7 +25,8 @@ import { toastConfirm } from '../../utils/toastConfirm.jsx';
 import { apiFetch } from '../../utils/apiFetch.js';
 import { 
   toJP, 
-  getPaymentMethod, 
+  determineProcessType, 
+  classifyParty, 
   EXPENSE_RULES_MAPPING, 
   sortExpenseTypes,
   optionLabelJP,
@@ -33,32 +34,56 @@ import {
   getMergedPaymentOptions
 } from '../../utils/expenseRules.js';
 
+// 処理ルール: 立替者 × 負担先 → 処理区分 (EN spec). Must match PROCESS_TYPE_RULES in utils/expenseRules.js.
 const STANDARD_PAYMENT_TYPES = [
-  { value: 'salary_addition', label: '給与加算', desc: 'salary_addition' },
-  { value: 'salary_deduction', label: '給与控除', desc: 'salary_deduction' },
-  { value: 'client_invoice', label: '顧客請求', desc: 'client_invoice' },
-  { value: 'direct_transfer', label: '銀行振込', desc: 'direct_transfer' }
+  { value: 'salary_deduction', label: '給与天引き', desc: 'salary_deduction', defaultAdvancerCategory: 'VC', defaultBearingParty: 'Service Staff' },
+  { value: 'salary_addition', label: '給与上乗せ', desc: 'salary_addition', defaultAdvancerCategory: 'Service Staff', defaultBearingParty: 'VC' },
+  { value: 'client_invoice', label: '農家へ請求', desc: 'client_invoice', defaultAdvancerCategory: 'VC', defaultBearingParty: 'Farm' },
+  { value: 'farm_deduction', label: '農家控除', desc: 'farm_deduction', defaultAdvancerCategory: 'Farm', defaultBearingParty: 'VC' },
+  { value: 'farm_deduction_salary_deduction', label: '農家控除＋給与天引き', desc: 'farm_deduction_salary_deduction', defaultAdvancerCategory: 'Farm', defaultBearingParty: 'Service Staff' },
+  { value: 'internal_reimbursement', label: '社内立替精算', desc: 'internal_reimbursement', defaultAdvancerCategory: 'Support Staff', defaultBearingParty: 'VC' },
+  { value: 'vc_expense', label: 'VC経費', desc: 'vc_expense', defaultAdvancerCategory: 'VC', defaultBearingParty: 'VC' },
+  { value: 'direct_transfer', label: '銀行振込（旧データ用）', desc: 'direct_transfer' }
 ];
 
 export const PRESET_EXPENSE_SUGGESTIONS = [
   { label: '駐車場代', code: 'Parking Fee', adv: 'Service staff', bear: 'VC', pay: 'salary_addition' },
   { label: 'ガソリン代・燃料費', code: 'Gasoline Fee', adv: 'Service staff', bear: 'VC', pay: 'salary_addition' },
   { label: '通信費・Wi-Fi通信費', code: 'Communication Expense', adv: 'Service staff', bear: 'VC', pay: 'salary_addition' },
-  { label: '消耗品費・文房具代', code: 'Consumables Expense', adv: 'VC', bear: 'Dispatch destination: Farm', pay: 'direct_transfer' },
+  { label: '消耗品費・文房具代', code: 'Consumables Expense', adv: 'VC', bear: 'Dispatch destination: Farm', pay: 'client_invoice' },
   { label: '宿泊手当・宿泊費', code: 'Accommodation Allowance', adv: 'VC', bear: 'Service staff', pay: 'salary_deduction' },
   { label: '研修費・講習受講料', code: 'Training Course Fee', adv: 'VC', bear: 'Service staff', pay: 'salary_deduction' },
   { label: '制服代・作業着代', code: 'Uniform Fee', adv: 'VC', bear: 'Service staff', pay: 'salary_deduction' },
   { label: '飲食費・交際費', code: 'Entertainment Food Expense', adv: 'Service staff', bear: 'VC', pay: 'salary_addition' },
   { label: '事務手数料・送金手数料', code: 'Administrative Fee', adv: 'VC', bear: 'Service staff', pay: 'salary_deduction' },
-  { label: '工具・器具代', code: 'Tools Equipment Expense', adv: 'VC', bear: 'Dispatch destination: Farm', pay: 'direct_transfer' },
+  { label: '工具・器具代', code: 'Tools Equipment Expense', adv: 'VC', bear: 'Dispatch destination: Farm', pay: 'client_invoice' },
   { label: '荷物運送費・配送費', code: 'Shipping Delivery Fee', adv: 'Service staff', bear: 'VC', pay: 'salary_addition' },
   { label: 'その他雑費', code: 'Miscellaneous Expense', adv: '', bear: '', pay: '' }
 ];
 
+// 立替者の決め方 → 立替者カテゴリ used for 処理区分.
+// ログインユーザー is the internal user registering for the company (EN spec: VISA申請代 = VC立替 → 給与天引き);
+// 社内ユーザー is an internal user who paid personally (→ 社内立替精算). 案件ごとに選択 leaves it to the registrant.
+const PAYER_RULE_TO_ADVANCER = {
+  'ログインユーザー': 'VC',
+  'VC': 'VC',
+  'サービススタッフ': 'Service Staff',
+  '社内ユーザー': 'Support Staff',
+  '農家': 'Farm',
+  '案件ごとに選択': ''
+};
+
+const ADVANCER_KIND_TO_PAYER_RULE = { VC: 'VC', STAFF: 'サービススタッフ', SUPPORT: '社内ユーザー', FARM: '農家' };
+const BEARER_KIND_TO_ELIGIBLE = { VC: 'VC', STAFF: 'Staff', SUPPORT: 'Internal', FARM: 'Farm' };
+
 const PAYMENT_METHOD_LABELS = {
-  'salary_addition': { label: '給与加算', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  'salary_deduction': { label: '給与控除', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-  'client_invoice': { label: '顧客請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  'salary_addition': { label: '給与上乗せ', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  'salary_deduction': { label: '給与天引き', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+  'client_invoice': { label: '農家へ請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  'farm_deduction': { label: '農家控除', color: 'bg-sky-50 text-sky-700 border-sky-200' },
+  'farm_deduction_salary_deduction': { label: '農家控除＋給与天引き', color: 'bg-orange-50 text-orange-700 border-orange-200' },
+  'internal_reimbursement': { label: '社内立替精算', color: 'bg-teal-50 text-teal-700 border-teal-200' },
+  'vc_expense': { label: 'VC経費', color: 'bg-slate-100 text-slate-700 border-slate-300' },
   'direct_transfer': { label: '銀行振込', color: 'bg-purple-50 text-purple-700 border-purple-200' },
   '給与に加算': { label: '給与加算', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   '給与加算': { label: '給与加算', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -115,6 +140,8 @@ export default function CaseCategoryManagement() {
   const [formApplyPostageLimit, setFormApplyPostageLimit] = useState(false);
   const [formAllowFreeEntry, setFormAllowFreeEntry] = useState(false);
   const [formAdditionalFields, setFormAdditionalFields] = useState([]);
+  const [formIsActive, setFormIsActive] = useState(true);
+  const [formAmountRequired, setFormAmountRequired] = useState(true);
 
   // Fetch all options
   const fetchOptions = async () => {
@@ -158,7 +185,20 @@ export default function CaseCategoryManagement() {
   }, [options]);
 
   const allPaymentOptions = useMemo(() => {
-    const list = STANDARD_PAYMENT_TYPES.map(s => ({ ...s, isStandard: true }));
+    const list = STANDARD_PAYMENT_TYPES.map(s => {
+      const override = customPaymentTypes.find(c => c.value === s.value);
+      if (!override) return { ...s, type: 'PaymentType', isStandard: true };
+      return {
+        ...s,
+        type: 'PaymentType',
+        isStandard: true,
+        _id: override._id,
+        label: override.label || s.label,
+        // Blank values on the saved record fall back to the built-in pairing
+        defaultAdvancerCategory: override.defaultAdvancerCategory || s.defaultAdvancerCategory || '',
+        defaultBearingParty: override.defaultBearingParty || s.defaultBearingParty || ''
+      };
+    });
     const seen = new Set(STANDARD_PAYMENT_TYPES.map(s => s.value));
     for (const c of customPaymentTypes) {
       if (!seen.has(c.value)) {
@@ -169,7 +209,9 @@ export default function CaseCategoryManagement() {
           label: toJP(c.label) || c.label,
           desc: c.value,
           isStandard: false,
-          _id: c._id
+          _id: c._id,
+          defaultAdvancerCategory: c.defaultAdvancerCategory || '',
+          defaultBearingParty: c.defaultBearingParty || ''
         });
       }
     }
@@ -208,9 +250,9 @@ export default function CaseCategoryManagement() {
     setFormLabel('');
     setFormValue('');
     setIsCustomLabelInput(manual);
-    setFormDefaultAdvancer('Service staff');
-    setFormDefaultBearer('Service staff');
-    setFormDefaultPaymentMethod('salary_deduction');
+    setFormDefaultAdvancer(type === 'PaymentType' ? '' : 'Service staff');
+    setFormDefaultBearer(type === 'PaymentType' ? '' : 'Service staff');
+    setFormDefaultPaymentMethod('');
     setIsCustomPaymentInput(false);
     setCustomPaymentText('');
     setFormDescription('');
@@ -221,9 +263,9 @@ export default function CaseCategoryManagement() {
     setFormRequireReceipts(true);
     setFormApplyPostageLimit(false);
     setFormAllowFreeEntry(false);
-    setFormAdditionalFields([
-      { id: 1, name: '訪問先、用途', type: 'テキスト', required: false }
-    ]);
+    setFormAdditionalFields([]);
+    setFormIsActive(true);
+    setFormAmountRequired(true);
     setIsModalOpen(true);
   };
 
@@ -260,19 +302,24 @@ export default function CaseCategoryManagement() {
     }
 
     setFormDescription(item.description || '');
-    setFormPayerRule(item.payerRule || item.initialPayerRule || 'ログインユーザー');
-    setFormPayerSource(item.payerSource || item.initialPayerSource || 'ログインユーザー');
+    // Types saved before these rules existed: start from their current 立替者 / 負担先 so saving keeps them
+    const currentAdvancer = item.defaultAdvancerCategory || staticRule.advancerCategory || '';
+    const currentBearer = item.defaultBearingParty || staticRule.bearingParty || '';
+    const derivedPayerRule = ADVANCER_KIND_TO_PAYER_RULE[classifyParty(currentAdvancer)] || 'ログインユーザー';
+    setFormPayerRule(item.payerRule || item.initialPayerRule || derivedPayerRule);
+    setFormPayerSource(item.payerSource || item.initialPayerSource || derivedPayerRule);
     setFormBearerRule(item.bearerRule || item.finalCostBearerRule || '選択');
     const eligible = Array.isArray(item.eligibleBearerTypes) && item.eligibleBearerTypes.length > 0 
       ? item.eligibleBearerTypes 
-      : (item.defaultBearingParty?.includes('Farm') ? ['Farm'] : item.defaultBearingParty === 'VC' ? ['VC'] : ['Staff']);
+      : [BEARER_KIND_TO_ELIGIBLE[classifyParty(currentBearer)] || 'Staff'];
     setFormEligibleBearerTypes(eligible);
     setFormRequireReceipts(item.requireReceipts !== undefined ? !!item.requireReceipts : !!item.requireReceipt);
-    setFormApplyPostageLimit(!!item.applyPostageLimit);
+    // Never saved = only 郵便料金 is limited (same default as registration and the server)
+    setFormApplyPostageLimit(typeof item.applyPostageLimit === 'boolean' ? item.applyPostageLimit : item.value === 'Postage');
     setFormAllowFreeEntry(item.allowFreeEntry !== undefined ? !!item.allowFreeEntry : !!item.allowFreeExpenseName);
-    setFormAdditionalFields(Array.isArray(item.additionalFields) && item.additionalFields.length > 0 ? item.additionalFields : [
-      { id: 1, name: '訪問先、用途', type: 'テキスト', required: false }
-    ]);
+    setFormAdditionalFields(Array.isArray(item.additionalFields) ? item.additionalFields : []);
+    setFormIsActive(item.isActive !== false);
+    setFormAmountRequired(item.amountRequired !== false);
 
     setIsModalOpen(true);
   };
@@ -337,39 +384,10 @@ export default function CaseCategoryManagement() {
       return;
     }
 
-    // Determine target payment method
-    let finalPaymentMethod = formDefaultPaymentMethod;
-    if (formType === 'ExpenseType' && isCustomPaymentInput && customPaymentText.trim()) {
-      finalPaymentMethod = customPaymentText.trim();
-
-      // If custom option doesn't exist yet, automatically persist it as a PaymentType option!
-      const exists = allPaymentOptions.some(p => p.value === finalPaymentMethod || p.label === finalPaymentMethod);
-      if (!exists) {
-        try {
-          const res = await apiFetch('/api/options', {
-            method: 'POST',
-            body: JSON.stringify({
-              type: 'PaymentType',
-              label: finalPaymentMethod,
-              value: finalPaymentMethod
-            })
-          });
-          if (res.ok) {
-            const newOpt = await res.json();
-            setOptions(prev => [...prev, newOpt]);
-          }
-        } catch (err) {
-          console.warn('Could not register new custom payment type:', err);
-        }
-      }
-    }
-
     // Resolve backward-compatible default advancer and bearing party
     let resolvedAdv = formDefaultAdvancer;
     if (formType === 'ExpenseType') {
-      if (formPayerRule === 'VC') resolvedAdv = 'VC';
-      else if (formPayerRule === 'ログインユーザー' || formPayerRule === 'サービススタッフ') resolvedAdv = 'Service staff';
-      else if (!resolvedAdv) resolvedAdv = 'Service staff';
+      resolvedAdv = PAYER_RULE_TO_ADVANCER[formPayerRule] ?? resolvedAdv;
     }
 
     let resolvedBear = formDefaultBearer;
@@ -377,20 +395,38 @@ export default function CaseCategoryManagement() {
       if (formEligibleBearerTypes.includes('Farm')) resolvedBear = 'Dispatch destination: Farm';
       else if (formEligibleBearerTypes.includes('VC')) resolvedBear = 'VC';
       else if (formEligibleBearerTypes.includes('Staff')) resolvedBear = 'Service staff';
+      else if (formEligibleBearerTypes.includes('Internal')) resolvedBear = 'Support Staff';
       else if (!resolvedBear) resolvedBear = 'Service staff';
     }
 
-    const resolvedPay = finalPaymentMethod || ((resolvedAdv && resolvedBear) ? getPaymentMethod(resolvedAdv, resolvedBear) : '');
+    // 処理区分 follows from 立替者 × 負担先 (saved only as a display hint; registration decides it again)
+    const resolvedPay = (resolvedAdv && resolvedBear) ? determineProcessType(resolvedAdv, resolvedBear, customPaymentTypes) : '';
+
+    // Standard 処理区分 with no DB record yet: first edit creates the override record
+    const isStandardFirstEdit = modalMode === 'edit' && editingItem?.isStandard && !editingItem?._id;
+    const keepsPayerBearer = (t) => t === 'ExpenseType' || t === 'PaymentType';
+    const payerFor = (t) => t === 'ExpenseType' ? resolvedAdv : t === 'PaymentType' ? formDefaultAdvancer : '';
+    const bearerFor = (t) => t === 'ExpenseType' ? resolvedBear : t === 'PaymentType' ? formDefaultBearer : '';
+    // The server stores these under initialPayerRule / requireReceipt / ...; send both spellings
+    const serverRuleFields = (t) => t === 'ExpenseType' ? {
+      initialPayerRule: formPayerRule,
+      initialPayerSource: formPayerSource,
+      finalCostBearerRule: formBearerRule,
+      requireReceipt: formRequireReceipts,
+      allowFreeExpenseName: formAllowFreeEntry,
+      isActive: formIsActive,
+      amountRequired: formAmountRequired
+    } : {};
 
     try {
-      if (modalMode === 'create') {
+      if (modalMode === 'create' || isStandardFirstEdit) {
         const payload = {
-          type: formType,
+          type: isStandardFirstEdit ? 'PaymentType' : formType,
           label,
-          value,
+          value: isStandardFirstEdit ? editingItem.value : value,
           description: formDescription,
-          defaultAdvancerCategory: formType === 'ExpenseType' ? resolvedAdv : '',
-          defaultBearingParty: formType === 'ExpenseType' ? resolvedBear : '',
+          defaultAdvancerCategory: keepsPayerBearer(formType) ? payerFor(formType) : '',
+          defaultBearingParty: keepsPayerBearer(formType) ? bearerFor(formType) : '',
           defaultPaymentMethod: formType === 'ExpenseType' ? resolvedPay : '',
           payerRule: formType === 'ExpenseType' ? formPayerRule : '',
           payerSource: formType === 'ExpenseType' ? formPayerSource : '',
@@ -399,7 +435,8 @@ export default function CaseCategoryManagement() {
           requireReceipts: formType === 'ExpenseType' ? formRequireReceipts : false,
           applyPostageLimit: formType === 'ExpenseType' ? formApplyPostageLimit : false,
           allowFreeEntry: formType === 'ExpenseType' ? formAllowFreeEntry : false,
-          additionalFields: formType === 'ExpenseType' ? formAdditionalFields : []
+          additionalFields: formType === 'ExpenseType' ? formAdditionalFields : [],
+          ...serverRuleFields(formType)
         };
 
         const res = await apiFetch('/api/options', {
@@ -410,7 +447,7 @@ export default function CaseCategoryManagement() {
         if (res.ok) {
           const created = await res.json();
           setOptions(prev => [...prev, created]);
-          toast.success(`「${toJP(label)}」を追加しました`);
+          toast.success(isStandardFirstEdit ? `「${toJP(label)}」を更新しました` : `「${toJP(label)}」を追加しました`);
           closeModal();
           window.dispatchEvent(new CustomEvent('oms_options_updated'));
         } else {
@@ -425,8 +462,8 @@ export default function CaseCategoryManagement() {
           label,
           value: isOthers(editingItem) ? editingItem.value : value,
           description: formDescription,
-          defaultAdvancerCategory: targetType === 'ExpenseType' ? resolvedAdv : '',
-          defaultBearingParty: targetType === 'ExpenseType' ? resolvedBear : '',
+          defaultAdvancerCategory: keepsPayerBearer(targetType) ? payerFor(targetType) : '',
+          defaultBearingParty: keepsPayerBearer(targetType) ? bearerFor(targetType) : '',
           defaultPaymentMethod: targetType === 'ExpenseType' ? resolvedPay : '',
           payerRule: targetType === 'ExpenseType' ? formPayerRule : '',
           payerSource: targetType === 'ExpenseType' ? formPayerSource : '',
@@ -435,7 +472,8 @@ export default function CaseCategoryManagement() {
           requireReceipts: targetType === 'ExpenseType' ? formRequireReceipts : false,
           applyPostageLimit: targetType === 'ExpenseType' ? formApplyPostageLimit : false,
           allowFreeEntry: targetType === 'ExpenseType' ? formAllowFreeEntry : false,
-          additionalFields: targetType === 'ExpenseType' ? formAdditionalFields : []
+          additionalFields: targetType === 'ExpenseType' ? formAdditionalFields : [],
+          ...serverRuleFields(targetType)
         };
 
         const editId = editingItem?._id?.$oid || editingItem?._id;
@@ -530,24 +568,6 @@ export default function CaseCategoryManagement() {
     }
   };
 
-  // Effective payment method in modal (explicit selection or auto-calculated from advancer + bearer)
-  const effectivePaymentMethod = useMemo(() => {
-    const target = isCustomPaymentInput ? customPaymentText.trim() : formDefaultPaymentMethod;
-    if (target) {
-      return {
-        ...getPaymentMethodDisplay(target),
-        isExplicit: true
-      };
-    }
-    if (formDefaultAdvancer && formDefaultBearer) {
-      const method = getPaymentMethod(formDefaultAdvancer, formDefaultBearer);
-      return {
-        ...getPaymentMethodDisplay(method),
-        isExplicit: false
-      };
-    }
-    return null;
-  }, [isCustomPaymentInput, customPaymentText, formDefaultPaymentMethod, formDefaultAdvancer, formDefaultBearer]);
 
   return (
     <div className="flex-1 bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden flex flex-col">
@@ -565,7 +585,7 @@ export default function CaseCategoryManagement() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-gray-500 mt-1.5">
-              案件登録や経費申請で利用される「経費の種類」「立替者カテゴリ」「負担先」「支払処理タイプ」および連動ルールを管理します。
+              案件登録や経費申請で利用される「経費の種類」「立替者カテゴリ」「負担先」「処理区分」および連動ルールを管理します。
             </p>
           </div>
 
@@ -624,7 +644,7 @@ export default function CaseCategoryManagement() {
               <CreditCard className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">支払処理タイプ</p>
+              <p className="text-xs text-gray-500 font-medium">処理区分</p>
               <p className="text-lg font-bold text-gray-900">{allPaymentOptions.length} <span className="text-xs font-normal text-gray-500">種類</span></p>
             </div>
           </div>
@@ -672,7 +692,7 @@ export default function CaseCategoryManagement() {
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
             }`}
           >
-            支払処理タイプ ({allPaymentOptions.length})
+            処理区分 ({allPaymentOptions.length})
           </button>
           <button
             onClick={() => setSubTab('rules')}
@@ -735,7 +755,7 @@ export default function CaseCategoryManagement() {
                   <th className="py-3 px-4">システムコード</th>
                   <th className="py-3 px-4">デフォルト立替者</th>
                   <th className="py-3 px-4">デフォルト負担先</th>
-                  <th className="py-3 px-4">支払区分（自動判定）</th>
+                  <th className="py-3 px-4">処理区分（自動判定）</th>
                   <th className="py-3 px-4 text-center">操作</th>
                 </tr>
               </thead>
@@ -751,7 +771,7 @@ export default function CaseCategoryManagement() {
                     const staticRule = EXPENSE_RULES_MAPPING[item.value] || EXPENSE_RULES_MAPPING[item.label] || {};
                     const adv = item.defaultAdvancerCategory || staticRule.advancerCategory || '';
                     const bear = item.defaultBearingParty || staticRule.bearingParty || '';
-                    const payMethod = item.defaultPaymentMethod || ((adv && bear) ? getPaymentMethod(adv, bear) : null);
+                    const payMethod = (adv && bear) ? determineProcessType(adv, bear, customPaymentTypes) : null;
                     const payMethodConfig = getPaymentMethodDisplay(payMethod);
 
                     return (
@@ -759,6 +779,9 @@ export default function CaseCategoryManagement() {
                         <td className="py-3 px-4">
                           <div className="flex items-center space-x-2">
                             <span className="font-semibold text-gray-900">{toJP(item.label)}</span>
+                            {item.isActive === false && (
+                              <span className="text-[10px] bg-gray-200 text-gray-600 font-bold px-1.5 py-0.5 rounded">無効</span>
+                            )}
                             {item.label !== toJP(item.label) && (
                               <span className="text-xs text-gray-400">({item.label})</span>
                             )}
@@ -794,9 +817,6 @@ export default function CaseCategoryManagement() {
                           {payMethodConfig ? (
                             <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border ${payMethodConfig.color}`}>
                               {payMethodConfig.label}
-                              {item.defaultPaymentMethod && (
-                                <span className="ml-1 text-[10px] opacity-75">★</span>
-                              )}
                             </span>
                           ) : (
                             <span className="text-xs text-gray-400">-</span>
@@ -962,7 +982,7 @@ export default function CaseCategoryManagement() {
           </div>
         )}
 
-        {/* SUBTAB 4: 支払処理タイプ (Payment Processing Types) */}
+        {/* SUBTAB 4: 処理区分 (Payment Processing Types) */}
         {subTab === 'paymentTypes' && (
           <div className="space-y-4">
             <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
@@ -970,6 +990,8 @@ export default function CaseCategoryManagement() {
                 <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
                   <tr>
                     <th className="py-3 px-4">表示名（日本語）</th>
+                    <th className="py-3 px-4">立替者</th>
+                    <th className="py-3 px-4">負担先</th>
                     <th className="py-3 px-4">システムコード（Value）</th>
                     <th className="py-3 px-4">区分</th>
                     <th className="py-3 px-4 text-center">操作</th>
@@ -978,8 +1000,8 @@ export default function CaseCategoryManagement() {
                 <tbody className="divide-y divide-gray-200">
                   {filteredPaymentTypes.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-gray-500 text-sm">
-                        該当する支払処理タイプが見つかりません
+                      <td colSpan={6} className="py-8 text-center text-gray-500 text-sm">
+                        該当する処理区分が見つかりません
                       </td>
                     </tr>
                   ) : (
@@ -993,6 +1015,12 @@ export default function CaseCategoryManagement() {
                                 <span className="text-xs text-gray-400">({item.label})</span>
                               )}
                             </div>
+                          </td>
+                          <td className="py-3 px-4 text-gray-800">
+                            {item.defaultAdvancerCategory ? toJP(item.defaultAdvancerCategory) : <span className="text-xs text-gray-400">未設定</span>}
+                          </td>
+                          <td className="py-3 px-4 text-gray-800">
+                            {item.defaultBearingParty ? toJP(item.defaultBearingParty) : <span className="text-xs text-gray-400">未設定</span>}
                           </td>
                           <td className="py-3 px-4 font-mono text-xs text-gray-600">
                             {item.value}
@@ -1009,17 +1037,15 @@ export default function CaseCategoryManagement() {
                             )}
                           </td>
                           <td className="py-3 px-4 text-center">
-                            {item.isStandard ? (
-                              <span className="text-xs text-gray-400">システム既定</span>
-                            ) : (
-                              <div className="flex items-center justify-center space-x-2">
-                                <button
-                                  onClick={() => openEditModal(item)}
-                                  className="p-1.5 text-gray-600 hover:text-[#162D50] hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
-                                  title="編集"
-                                >
-                                  <Edit2 className="w-4 h-4" />
-                                </button>
+                            <div className="flex items-center justify-center space-x-2">
+                              <button
+                                onClick={() => openEditModal(item)}
+                                className="p-1.5 text-gray-600 hover:text-[#162D50] hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
+                                title="編集"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              {!item.isStandard && (
                                 <button
                                   onClick={() => handleDelete(item)}
                                   className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
@@ -1027,8 +1053,8 @@ export default function CaseCategoryManagement() {
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1048,7 +1074,7 @@ export default function CaseCategoryManagement() {
               <div>
                 <p className="font-bold">自動連動の仕組み</p>
                 <p className="mt-1 text-blue-800 leading-relaxed">
-                  案件作成時にスタッフが「経費の種類」を選択すると、ここで定義された「立替者カテゴリ」と「負担先」が瞬時にフォームに自動反映され、それらに基づいて「支払処理タイプ（給与加算/控除/振込/手動指定等）」が自動決定されます。
+                  案件作成時にスタッフが「経費の種類」を選択すると、ここで定義された「立替者カテゴリ」と「負担先」が瞬時にフォームに自動反映され、それらに基づいて「処理区分（給与加算/控除/振込/手動指定等）」が自動決定されます。
                 </p>
               </div>
             </div>
@@ -1058,14 +1084,14 @@ export default function CaseCategoryManagement() {
                 const staticRule = EXPENSE_RULES_MAPPING[item.value] || EXPENSE_RULES_MAPPING[item.label] || {};
                 const adv = item.defaultAdvancerCategory || staticRule.advancerCategory || '';
                 const bear = item.defaultBearingParty || staticRule.bearingParty || '';
-                const payMethod = item.defaultPaymentMethod || ((adv && bear) ? getPaymentMethod(adv, bear) : null);
+                const payMethod = (adv && bear) ? determineProcessType(adv, bear, customPaymentTypes) : null;
                 const payMethodConfig = getPaymentMethodDisplay(payMethod);
 
                 return (
                   <div key={item._id} className="bg-white border border-gray-200 rounded-lg p-4 shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-3 border-b border-gray-100 pb-2">
-                        <span className="font-bold text-[#162D50] text-sm">{toJP(item.label)}</span>
+                        <span className="font-bold text-[#162D50] text-sm">{toJP(item.label)}{item.isActive === false && <span className="ml-1.5 text-[10px] bg-gray-200 text-gray-600 font-bold px-1.5 py-0.5 rounded align-middle">無効</span>}</span>
                         <button
                           onClick={() => openEditModal(item)}
                           className="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center space-x-1"
@@ -1088,15 +1114,12 @@ export default function CaseCategoryManagement() {
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between">
-                      <span className="text-[11px] text-gray-400">支払処理:</span>
+                      <span className="text-[11px] text-gray-400">処理区分:</span>
                       {payMethodConfig ? (
                         <div className="flex items-center space-x-1">
                           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${payMethodConfig.color}`}>
                             {payMethodConfig.label}
                           </span>
-                          {item.defaultPaymentMethod && (
-                            <span className="text-[10px] text-gray-400">（指定）</span>
-                          )}
                         </div>
                       ) : (
                         <span className="text-[11px] text-gray-400">未連動</span>
@@ -1145,7 +1168,8 @@ export default function CaseCategoryManagement() {
                   <span className="text-xs text-gray-500 font-medium">Basic Information</span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                {/* 管理コード is not shown (修正依頼 11/11): the code is set from the name on create and kept on edit */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                   {/* 費用種別名 */}
                   <div>
                     <div className="flex items-center space-x-1.5 mb-1">
@@ -1169,23 +1193,6 @@ export default function CaseCategoryManagement() {
                     />
                   </div>
 
-                  {/* 管理コード */}
-                  <div>
-                    <div className="flex items-center space-x-1.5 mb-1">
-                      <label className="text-xs font-bold text-gray-800">管理コード</label>
-                    </div>
-                    <p className="text-[11px] text-gray-400 mb-1.5">Code</p>
-                    <input
-                      type="text"
-                      disabled={modalMode === 'edit' && isOthers(editingItem)}
-                      placeholder="VISA"
-                      value={formValue}
-                      onChange={(e) => setFormValue(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono disabled:bg-gray-100"
-                    />
-                    <p className="text-[11px] text-gray-400 mt-1">例: VISA、LOCAL_TRAVEL など</p>
-                  </div>
-
                   {/* 説明・補足 */}
                   <div>
                     <div className="flex items-center space-x-1.5 mb-1">
@@ -1199,6 +1206,26 @@ export default function CaseCategoryManagement() {
                       placeholder="VISA申請にかかる費用。ログインユーザーが立て替え、サービススタッフへ給与天引き。"
                       className="w-full px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
                     />
+                  </div>
+
+                  {/* 有効・無効 */}
+                  <div className="flex items-start space-x-2.5">
+                    <input
+                      type="checkbox"
+                      id="expenseTypeIsActive"
+                      checked={formIsActive}
+                      onChange={(e) => setFormIsActive(e.target.checked)}
+                      className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 mt-0.5 shrink-0"
+                    />
+                    <div>
+                      <label htmlFor="expenseTypeIsActive" className="text-xs font-bold text-gray-800 cursor-pointer block">
+                        有効（登録画面に表示する）
+                      </label>
+                      <p className="text-[11px] text-gray-400">Active</p>
+                      <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
+                        チェックを外すと、新規案件・スタッフ経費精算の種類の選択肢に出なくなります。登録済みの案件はそのまま残ります。
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1228,18 +1255,15 @@ export default function CaseCategoryManagement() {
                       onChange={(e) => {
                         const r = e.target.value;
                         setFormPayerRule(r);
-                        if (r === 'ログインユーザー' || r === 'サービススタッフ') {
-                          setFormPayerSource(r);
-                          setFormDefaultAdvancer('Service staff');
-                        } else if (r === 'VC') {
-                          setFormPayerSource('VC');
-                          setFormDefaultAdvancer('VC');
-                        }
+                        if (r !== '案件ごとに選択') setFormPayerSource(r);
+                        setFormDefaultAdvancer(PAYER_RULE_TO_ADVANCER[r] ?? '');
                       }}
                       className="w-full px-3 py-2.5 bg-white border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                     >
-                      <option value="ログインユーザー">ログインユーザー</option>
+                      <option value="ログインユーザー">ログインユーザー（VC側の立替）</option>
+                      <option value="社内ユーザー">社内ユーザー（本人の立替）</option>
                       <option value="サービススタッフ">サービススタッフ</option>
+                      <option value="農家">農家</option>
                       <option value="VC">法人（VC）</option>
                       <option value="案件ごとに選択">案件ごとに選択</option>
                     </select>
@@ -1257,7 +1281,9 @@ export default function CaseCategoryManagement() {
                       className="w-full px-3 py-2.5 bg-white border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                     >
                       <option value="ログインユーザー">ログインユーザー</option>
+                      <option value="社内ユーザー">社内ユーザー</option>
                       <option value="サービススタッフ">サービススタッフ</option>
+                      <option value="農家">農家</option>
                       <option value="VC">法人（VC）</option>
                     </select>
                   </div>
@@ -1362,7 +1388,27 @@ export default function CaseCategoryManagement() {
                   <span className="text-xs text-gray-500 font-medium">Registration Conditions</span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                  {/* 金額を必須にする */}
+                  <div className="flex items-start space-x-2.5">
+                    <input
+                      type="checkbox"
+                      id="amountRequired"
+                      checked={formAmountRequired}
+                      onChange={(e) => setFormAmountRequired(e.target.checked)}
+                      className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 mt-0.5 shrink-0"
+                    />
+                    <div>
+                      <label htmlFor="amountRequired" className="text-xs font-bold text-gray-800 cursor-pointer block">
+                        金額を必須にする
+                      </label>
+                      <p className="text-[11px] text-gray-400">Amount Required</p>
+                      <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
+                        登録時に金額の入力を必須にします。
+                      </p>
+                    </div>
+                  </div>
+
                   {/* 領収書・添付書類を必須にする */}
                   <div className="flex items-start space-x-2.5">
                     <input
@@ -1398,7 +1444,7 @@ export default function CaseCategoryManagement() {
                       </label>
                       <p className="text-[11px] text-gray-400">Apply Postage Limit</p>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                        荷物郵送費の区間別上限マスターを適用します。
+                        区間別の上限を適用します。処理金額は「実費」と「上限」の低いほうになります（上限を超えても登録は止めません）。
                       </p>
                     </div>
                   </div>
@@ -1478,6 +1524,16 @@ export default function CaseCategoryManagement() {
                           <option value="日付">日付</option>
                           <option value="選択肢">選択肢</option>
                         </select>
+                        {field.type === '選択肢' && (
+                          <input
+                            type="text"
+                            value={Array.isArray(field.choices) ? field.choices.join(', ') : (field.choices || '')}
+                            onChange={(e) => updateAdditionalField(idx, 'choices', e.target.value)}
+                            placeholder="選択肢をカンマ区切りで入力"
+                            aria-label={`${field.name || '項目'} の選択肢`}
+                            className="mt-1.5 w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-md text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          />
+                        )}
                       </div>
                       <div className="col-span-2 flex items-center justify-center">
                         <input
@@ -1566,7 +1622,7 @@ export default function CaseCategoryManagement() {
                 >
                   <option value="AdvancerCategory">立替者カテゴリ (AdvancerCategory)</option>
                   <option value="BearingParty">負担先 (BearingParty)</option>
-                  <option value="PaymentType">支払処理タイプ (PaymentType)</option>
+                  <option value="PaymentType">処理区分 (PaymentType)</option>
                 </select>
               </div>
 
@@ -1595,7 +1651,7 @@ export default function CaseCategoryManagement() {
                 </label>
                 <input
                   type="text"
-                  disabled={modalMode === 'edit' && isOthers(editingItem)}
+                  disabled={modalMode === 'edit' && (isOthers(editingItem) || editingItem?.isStandard)}
                   placeholder="例: Parking Fee, CashHandover（空欄でも可）"
                   value={formValue}
                   onChange={(e) => setFormValue(e.target.value)}
@@ -1603,6 +1659,37 @@ export default function CaseCategoryManagement() {
                 />
                 <p className="text-[11px] text-gray-400 mt-1">システム内部や集計で使用される識別子です。空欄の場合は表示名が自動適用されます。</p>
               </div>
+
+              {formType === 'PaymentType' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">立替者</label>
+                    <select
+                      value={formDefaultAdvancer}
+                      onChange={(e) => setFormDefaultAdvancer(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 bg-white rounded-md text-gray-700 text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]"
+                    >
+                      <option value="">未設定</option>
+                      {advancers.map(a => (
+                        <option key={a._id || a.value} value={a.value}>{toJP(a.label) || a.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-gray-700 mb-1">負担先</label>
+                    <select
+                      value={formDefaultBearer}
+                      onChange={(e) => setFormDefaultBearer(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 bg-white rounded-md text-gray-700 text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]"
+                    >
+                      <option value="">未設定</option>
+                      {bearers.map(b => (
+                        <option key={b._id || b.value} value={b.value}>{toJP(b.label) || b.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-end space-x-2 pt-3 border-t border-gray-200">
                 <button type="button" onClick={closeModal} className="px-4 py-2 text-xs sm:text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors cursor-pointer">

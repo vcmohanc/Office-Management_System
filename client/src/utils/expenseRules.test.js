@@ -16,7 +16,13 @@ import {
   getAvailableCollectionMethods,
   isHostCompanyPairing,
   isFarmParty,
-  getMergedPaymentOptions
+  getMergedPaymentOptions,
+  determineProcessType,
+  classifyParty,
+  getProcessTypeLabel,
+  getProcessTypeGroup,
+  isExpenseLimitApplied,
+  applyExpenseLimit
 } from './expenseRules.js';
 
 describe('expenseRules utils', () => {
@@ -81,23 +87,89 @@ describe('expenseRules utils', () => {
   });
 
   describe('getPaymentMethod helper', () => {
-    it('returns direct_transfer for VC to Farm', () => {
-      expect(getPaymentMethod('VC', 'Farm')).toBe('direct_transfer');
-      expect(getPaymentMethod('VC', 'ファーム')).toBe('direct_transfer');
+    it('returns client_invoice (農家へ請求) for VC to Farm', () => {
+      expect(getPaymentMethod('VC', 'Farm')).toBe('client_invoice');
+      expect(getPaymentMethod('VC', 'ファーム')).toBe('client_invoice');
+      expect(getPaymentMethod('VC', 'Host Company')).toBe('client_invoice');
     });
 
-    it('returns salary_deduction when bearer is staff', () => {
+    it('returns salary_deduction when VC advances for staff', () => {
       expect(getPaymentMethod('VC', 'Service Staff')).toBe('salary_deduction');
-      expect(getPaymentMethod('Farm', 'サービススタッフ')).toBe('salary_deduction');
     });
 
-    it('returns salary_addition when payer is staff', () => {
+    it('returns farm_deduction_salary_deduction when a farm advances for staff', () => {
+      expect(getPaymentMethod('Farm', 'サービススタッフ')).toBe('farm_deduction_salary_deduction');
+    });
+
+    it('returns salary_addition when staff advances for VC', () => {
       expect(getPaymentMethod('Service Staff', 'VC')).toBe('salary_addition');
       expect(getPaymentMethod('サービススタッフ', 'VC')).toBe('salary_addition');
     });
 
-    it('returns client_invoice as default', () => {
-      expect(getPaymentMethod('VC', 'Host Company')).toBe('client_invoice');
+    it('returns empty when the pair has no rule', () => {
+      expect(getPaymentMethod('Service Staff', 'Farm')).toBe('');
+      expect(getPaymentMethod('Select for each project', 'VC')).toBe('');
+      expect(getPaymentMethod('', '')).toBe('');
+    });
+  });
+
+  describe('classifyParty helper', () => {
+    it('maps option values and Japanese labels to spec parties', () => {
+      expect(classifyParty('Service Staff')).toBe('STAFF');
+      expect(classifyParty('サービススタッフ')).toBe('STAFF');
+      expect(classifyParty('Support Staff')).toBe('SUPPORT');
+      expect(classifyParty('サポートスタッフ')).toBe('SUPPORT');
+      expect(classifyParty('VC')).toBe('VC');
+      expect(classifyParty('Farm')).toBe('FARM');
+      expect(classifyParty('Dispatch destination: Farm')).toBe('FARM');
+      expect(classifyParty('クライアント')).toBe('FARM');
+      expect(classifyParty('カテゴリを選択')).toBe('');
+    });
+  });
+
+  describe('determineProcessType helper', () => {
+    it('follows the spec table for every pair', () => {
+      expect(determineProcessType('VC', 'Service Staff')).toBe('salary_deduction');
+      expect(determineProcessType('Service Staff', 'VC')).toBe('salary_addition');
+      expect(determineProcessType('VC', 'Farm')).toBe('client_invoice');
+      expect(determineProcessType('Farm', 'VC')).toBe('farm_deduction');
+      expect(determineProcessType('Farm', 'Service Staff')).toBe('farm_deduction_salary_deduction');
+      expect(determineProcessType('Support Staff', 'VC')).toBe('internal_reimbursement');
+      expect(determineProcessType('VC', 'VC')).toBe('vc_expense');
+    });
+
+    it('uses a rule saved in 経費設定 before the built-in table', () => {
+      const saved = [{ value: 'staff_farm_invoice', label: 'スタッフ立替・農家請求', defaultAdvancerCategory: 'Service Staff', defaultBearingParty: 'Farm' }];
+      expect(determineProcessType('Service Staff', 'Farm', saved)).toBe('staff_farm_invoice');
+      expect(determineProcessType('VC', 'Farm', saved)).toBe('client_invoice');
+    });
+
+    it('lets a saved standard value replace its built-in pair', () => {
+      const saved = [{ value: 'salary_addition', label: '給与上乗せ', defaultAdvancerCategory: 'Support Staff', defaultBearingParty: 'VC' }];
+      expect(determineProcessType('Support Staff', 'VC', saved)).toBe('salary_addition');
+      expect(determineProcessType('Service Staff', 'VC', saved)).toBe('');
+    });
+
+    it('ignores saved rules that are disabled or missing a party', () => {
+      const saved = [
+        { value: 'off', label: 'off', defaultAdvancerCategory: 'VC', defaultBearingParty: 'Farm', isActive: false },
+        { value: 'half', label: 'half', defaultAdvancerCategory: 'VC', defaultBearingParty: '' }
+      ];
+      expect(determineProcessType('VC', 'Farm', saved)).toBe('client_invoice');
+    });
+  });
+
+  describe('getProcessTypeLabel / getProcessTypeGroup helpers', () => {
+    it('prefers the label edited in 経費設定', () => {
+      expect(getProcessTypeLabel('salary_deduction')).toBe('給与天引き');
+      expect(getProcessTypeLabel('salary_deduction', [{ value: 'salary_deduction', label: '天引き（給与）' }])).toBe('天引き（給与）');
+      expect(getProcessTypeLabel('')).toBe('');
+    });
+
+    it('groups types for the processing tabs', () => {
+      expect(getProcessTypeGroup('salary_addition')).toBe('staff');
+      expect(getProcessTypeGroup('farm_deduction')).toBe('farm');
+      expect(getProcessTypeGroup('vc_expense')).toBe('other');
     });
   });
 
@@ -122,32 +194,37 @@ describe('expenseRules utils', () => {
         {
           value: 'CustomParking',
           label: '駐車場代',
-          defaultAdvancerCategory: 'Service Staff',
-          defaultBearingParty: 'Farm'
+          defaultAdvancerCategory: 'Farm',
+          defaultBearingParty: 'Service Staff'
         }
       ];
       const fill = getAutoFill('CustomParking', [], [], dynamicExpenseTypes);
       expect(fill).not.toBeNull();
-      expect(fill.advancerCategory).toBe('Service Staff');
-      expect(fill.bearingParty).toBe('Farm');
-      expect(fill.advancerName).toBe('salary_addition');
+      expect(fill.advancerCategory).toBe('Farm');
+      expect(fill.bearingParty).toBe('Service Staff');
+      expect(fill.advancerName).toBe('farm_deduction_salary_deduction');
     });
 
-    it('respects explicitly configured defaultPaymentMethod override on expense option', () => {
+    it('decides 処理区分 from the pair, ignoring a stored defaultPaymentMethod', () => {
       const dynamicExpenseTypes = [
         {
           value: 'CustomTravel',
           label: '特別出張費',
           defaultAdvancerCategory: 'VC',
           defaultBearingParty: 'Farm',
-          defaultPaymentMethod: 'salary_addition' // Normally VC->Farm is direct_transfer, but overridden here
+          defaultPaymentMethod: 'salary_addition'
         }
       ];
       const fill = getAutoFill('CustomTravel', [], [], dynamicExpenseTypes);
       expect(fill).not.toBeNull();
       expect(fill.advancerCategory).toBe('VC');
       expect(fill.bearingParty).toBe('Farm');
-      expect(fill.advancerName).toBe('salary_addition');
+      expect(fill.advancerName).toBe('client_invoice');
+    });
+
+    it('fills 待機寮費 as VC advance, staff bears (給与天引き)', () => {
+      const fill = getAutoFill('Waiting Dormitory Fee');
+      expect(fill.advancerName).toBe('salary_deduction');
     });
   });
 
@@ -313,10 +390,34 @@ describe('expenseRules utils', () => {
     });
   });
 
+  describe('postage limit (処理金額 = MIN(実費, 上限))', () => {
+    it('limits only to the limit when over it', () => {
+      const r = applyExpenseLimit(12000, 10000, true);
+      assert.deepStrictEqual(r, { actual: 12000, limit: 10000, processing: 10000, excess: 2000 });
+    });
+
+    it('keeps the actual cost when under the limit', () => {
+      const r = applyExpenseLimit('8,000', '10,000', true);
+      assert.deepStrictEqual(r, { actual: 8000, limit: 10000, processing: 8000, excess: 0 });
+    });
+
+    it('does not limit when the type is not limited or no limit is known', () => {
+      assert.deepStrictEqual(applyExpenseLimit(12000, 10000, false), { actual: 12000, limit: null, processing: 12000, excess: 0 });
+      assert.deepStrictEqual(applyExpenseLimit(12000, 0, true), { actual: 12000, limit: null, processing: 12000, excess: 0 });
+    });
+
+    it('follows the expense type setting, defaulting to Postage only', () => {
+      expect(isExpenseLimitApplied('Postage')).toBe(true);
+      expect(isExpenseLimitApplied('Transportation Expenses / Flight Fare')).toBe(false);
+      expect(isExpenseLimitApplied('Postage', [{ value: 'Postage', applyPostageLimit: false }])).toBe(false);
+      expect(isExpenseLimitApplied('Transportation Expenses / Flight Fare', [{ value: 'Transportation Expenses / Flight Fare', applyPostageLimit: true }])).toBe(true);
+    });
+  });
+
   describe('getMergedPaymentOptions helper', () => {
     it('returns standard options when no custom options provided', () => {
       const merged = getMergedPaymentOptions();
-      assert.strictEqual(merged.length, 4);
+      assert.strictEqual(merged.length, 8);
     });
 
     it('merges custom payment options without duplicates', () => {
@@ -325,7 +426,7 @@ describe('expenseRules utils', () => {
         { label: '給与控除', value: 'salary_deduction' } // Duplicate
       ];
       const merged = getMergedPaymentOptions(custom);
-      assert.strictEqual(merged.length, 5);
+      assert.strictEqual(merged.length, 9);
       assert.strictEqual(merged.some(m => m.value === 'Cash Handover'), true);
     });
   });

@@ -9,7 +9,7 @@ export const PATTERN_CONFIG = [
     bearerJP: 'VC',
     flowType: 'Reimburse', // outflow from fund
     flowTypeLabel: '精算',
-    expenseTypes: ['郵便料金', '交通費 / 航空運賃', '待機寮費']
+    expenseTypes: ['郵便料金', '交通費 / 航空運賃']
   },
   {
     id: 'PTN-2',
@@ -21,7 +21,7 @@ export const PATTERN_CONFIG = [
     bearerJP: 'サービススタッフ',
     flowType: 'Collect', // inflow to fund
     flowTypeLabel: '回収',
-    expenseTypes: ['ビザ申請料', '宿泊費', '語学講習費']
+    expenseTypes: ['ビザ申請料', '宿泊費', '語学講習費', '待機寮費']
   },
   {
     id: 'PTN-3',
@@ -105,8 +105,6 @@ export const EXPENSE_TYPE_TO_PATTERN_ID = {
   '郵便料金': 'PTN-1', // existing app terminology support
   'Transportation / Airfare': 'PTN-1',
   '交通費 / 航空運賃': 'PTN-1',
-  'Waiting dormitory fees': 'PTN-1',
-  '待機寮費': 'PTN-1',
 
   // PTN-2
   'Visa application fee': 'PTN-2',
@@ -115,6 +113,9 @@ export const EXPENSE_TYPE_TO_PATTERN_ID = {
   '宿泊費': 'PTN-2',
   'Language course fees': 'PTN-2',
   '語学講習費': 'PTN-2',
+  'Waiting dormitory fees': 'PTN-2',
+  'Waiting Dormitory Fee': 'PTN-2',
+  '待機寮費': 'PTN-2',
 
   // PTN-3
   'Equipment / Consumables': 'PTN-3',

@@ -1,13 +1,21 @@
 // 'Farm' is the actual DB option value; 'Dispatch destination: Farm' is the legacy mapping label
 export const COMPANY_BEARERS = ['VC', 'Office', 'Host Company', 'Dispatch destination: Farm', 'Farm'];
 
+// 処理区分 that pay the service staff through payroll, or collect from them
+const PAYROLL_ADD_TYPES = ['salary_addition'];
+const PAYROLL_DEDUCT_TYPES = ['salary_deduction', 'farm_deduction_salary_deduction'];
+
 /**
- * Determine the payment direction based on the cost bearer (負担先).
- * @param {string} burdenParty - The selected cost bearer.
- * @returns {'ADD' | 'DEDUCT'}
+ * Payroll direction of a 処理区分 (as decided by determineProcessType).
+ * 'ADD' = paid to the staff (給与上乗せ), 'DEDUCT' = collected from the staff (給与天引き),
+ * 'NONE' = no payroll step (農家へ請求, 農家控除, 社内立替精算, VC経費, …).
+ * @param {string} processType - The 処理区分 value.
+ * @returns {'ADD' | 'DEDUCT' | 'NONE'}
  */
-export const getDirection = (burdenParty) => {
-  return COMPANY_BEARERS.includes(burdenParty) ? 'ADD' : 'DEDUCT';
+export const getDirection = (processType) => {
+  if (PAYROLL_ADD_TYPES.includes(processType)) return 'ADD';
+  if (PAYROLL_DEDUCT_TYPES.includes(processType)) return 'DEDUCT';
+  return 'NONE';
 };
 
 /**

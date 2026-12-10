@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import JapaneseRegionManagement from './JapaneseRegionManagement.jsx';
 import PostageRateMatrix from './PostageRateMatrix.jsx';
 import TravelRateMatrix from './TravelRateMatrix.jsx';
 import CaseCategoryManagement from './CaseCategoryManagement.jsx';
 import { loadRegions, saveRegions } from '../../utils/regionHelper.js';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { putJson } from '../../utils/putJson.js';
 
 
 export default function ExpenseSetup() {
@@ -70,13 +72,9 @@ export default function ExpenseSetup() {
   const handleRegionsChange = async (nextRegions) => {
     setJapaneseRegions(nextRegions);
     saveRegions(nextRegions);
-    try {
-      await apiFetch('/api/expenses/japanese-regions', {
-        method: 'PUT',
-        body: JSON.stringify(nextRegions)
-      });
-    } catch (err) {
-      console.warn('Could not persist regions to server:', err);
+    const result = await putJson('/api/expenses/japanese-regions', nextRegions);
+    if (!result.ok) {
+      toast.error(`サーバーへの保存に失敗しました（この端末にだけ一時保存されています）: ${result.message}`);
     }
   };
 

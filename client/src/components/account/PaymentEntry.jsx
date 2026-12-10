@@ -241,7 +241,7 @@ export default function PaymentEntry() {
       paymentMethod,
       destinationDetails,
       financials: {
-        claim金額,
+        claimAmount: claim金額,
         deductions,
         netPayable: claim金額 - deductions
       },
@@ -1390,25 +1390,28 @@ function PaymentEntryForm({ caseId, termNumber, navigate }) {
   const paidTerms = caseData.paidTerms || 0;
   
   // Calculate next payment amount
-  let nextPayment金額 = caseData.nextPayment金額 || Math.round((caseData.finalTotal || caseData.totalExpense金額 || caseData.totalExpense || 0) / totalTerms);
+  // caseData is the raw server document: cases use final_total_amount, claims total_expense_amount
+  const caseTotal = caseData.final_total_amount || caseData.total_expense_amount || caseData.total_expense || 0;
+  let nextPayment金額 = caseData.nextPaymentAmount || Math.round(caseTotal / totalTerms);
   let termLabel = `Term ${Math.min(paidTerms + 1, totalTerms)} of ${totalTerms}`;
   
   if (ledgerData && ledgerData.payments) {
-    const pendingTerms = ledgerData.payments.filter(p => p.status !== 'paid');
+    // SettlementPayment rows: status 'PENDING' | 'PAID' | ..., amount in scheduledAmount
+    const pendingTerms = ledgerData.payments.filter(p => p.status !== 'PAID');
     if (pendingTerms.length > 0) {
       let termToPay = pendingTerms[0];
       if (termNumber) {
         const t = pendingTerms.find(p => p.termNumber === parseInt(termNumber));
         if (t) termToPay = t;
       }
-      nextPayment金額 = termToPay.expected金額 || termToPay.netPayable || nextPayment金額;
+      nextPayment金額 = termToPay.scheduledAmount || nextPayment金額;
       termLabel = `Term ${termToPay.termNumber} of ${totalTerms}`;
     }
   }
 
-  let remainingBalance = caseData.finalTotal || caseData.totalExpense金額 || caseData.totalExpense || 0;
+  let remainingBalance = caseTotal;
   if (ledgerData && ledgerData.payments) {
-    const paid金額 = ledgerData.payments.filter(p => p.status === 'paid').reduce((sum, p) => sum + (p.expected金額 || 0), 0);
+    const paid金額 = ledgerData.payments.filter(p => p.status === 'PAID').reduce((sum, p) => sum + (p.paidAmount || 0) + (p.deductionAmount || 0), 0);
     remainingBalance -= paid金額;
   }
 
@@ -1433,7 +1436,7 @@ function PaymentEntryForm({ caseId, termNumber, navigate }) {
       paymentMethod,
       destinationDetails,
       financials: {
-        claim金額: nextPayment金額,
+        claimAmount: nextPayment金額,
         deductions,
         netPayable: nextPayment金額 - deductions
       },
@@ -1444,7 +1447,8 @@ function PaymentEntryForm({ caseId, termNumber, navigate }) {
     };
 
     try {
-      const endpoint = (caseData.advancerCategory === 'Staff' || caseData.expenseType) ? `/api/claims/${caseId}/settle` : `/api/cases/${caseId}/settle`;
+      // Claims (スタッフ経費精算) have a claim_id; everything else is a case
+      const endpoint = caseData.claim_id ? `/api/claims/${caseData._id}/settle` : `/api/cases/${caseData._id}/settle`;
       const response = await apiFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify(payload),

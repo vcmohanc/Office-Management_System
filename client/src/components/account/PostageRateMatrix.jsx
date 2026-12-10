@@ -14,6 +14,7 @@ import {
 import toast from 'react-hot-toast';
 import { toastConfirm } from '../../utils/toastConfirm.jsx';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { putJson } from '../../utils/putJson.js';
 import { 
   flattenPrefectures, 
   loadPostalRateMatrix, 
@@ -455,15 +456,9 @@ export default function PostageRateMatrix({ regions = [] }) {
     const standardRates = generateInitialPostalRates(regions);
     setRates(standardRates);
     savePostalRateMatrix(standardRates);
-    try {
-      await apiFetch('/api/expenses/postal-rates', {
-        method: 'PUT',
-        body: JSON.stringify(standardRates)
-      });
-    } catch (e) {
-      console.warn('Failed to sync reset to remote server:', e);
-    }
-    toast.success('標準料金に初期化しました');
+    const result = await putJson('/api/expenses/postal-rates', standardRates);
+    if (result.ok) toast.success('標準料金に初期化しました');
+    else toast.error(`サーバーへの保存に失敗しました（この端末にだけ一時保存されています）: ${result.message}`);
   };
 
   // Save matrix to local storage & backend API
@@ -473,17 +468,10 @@ export default function PostageRateMatrix({ regions = [] }) {
       // 1. Save to localStorage immediately
       savePostalRateMatrix(rates);
 
-      // 2. Persist to server backend API
-      try {
-        await apiFetch('/api/expenses/postal-rates', {
-          method: 'PUT',
-          body: JSON.stringify(rates)
-        });
-      } catch (apiErr) {
-        console.warn('Failed to sync to remote API, saved locally:', apiErr);
-      }
-
-      toast.success('郵便料金の変更が保存されました！');
+      // 2. Persist to server backend API (report failures instead of claiming success)
+      const result = await putJson('/api/expenses/postal-rates', rates);
+      if (result.ok) toast.success('郵便料金の変更が保存されました！');
+      else toast.error(`サーバーへの保存に失敗しました（この端末にだけ一時保存されています）: ${result.message}`);
     } catch (err) {
       console.error('Error saving postage rate matrix:', err);
       toast.error(`変更の保存中にエラーが発生しました: ${err.message || err}`);

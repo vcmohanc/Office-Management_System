@@ -4,12 +4,15 @@ import { z } from 'zod';
 import Case from '../models/Case.js';
 import Settlement from '../models/Settlement.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
-import { validateBackendExpenseAmount } from '../utils/amountHelper.js';
+import { applyLimitToRegistration } from '../utils/amountHelper.js';
 import { expenseRules, isHostCompanyPairing, isValidCollectionMethodForPairing } from '../utils/expenseRules.js';
 import { caseEvents } from '../events.js';
 import * as ledgerController from '../controllers/settlementLedgerController.js';
 import { generateLedgerForCase } from '../utils/calc_settlement.js';
 import User from '../models/User.js';
+import { saveWithSequentialId } from '../utils/sequentialId.js';
+import { resolveProcessType, PROCESS_TYPE_ERROR_MESSAGE } from '../utils/processType.js';
+import { checkExpenseTypeRules } from '../utils/expenseTypeRules.js';
 
 const router = express.Router();
 
@@ -46,9 +49,17 @@ const caseSchemaZod = z.object({
   visa_available_time: z.coerce.date().optional().nullable().or(z.literal('')),
   expense_type: z.string().min(1).max(100),
   advancer_category: z.string().min(1).max(100),
-  payment_process_type: z.string().min(1).max(100),
+  payment_process_type: z.string().max(100).optional(), // decided on the server from 立替者 × 負担先
   bearing_party: z.string().min(1).max(100),
   expense_amount: z.number().min(0),
+  actual_amount: z.number().min(0).optional().nullable(), // 実費
+  limit_amount: z.number().min(0).optional().nullable(), // 上限 shown on the screen
+  additional_fields: z.array(z.object({
+    name: z.string().max(100),
+    type: z.string().max(20).optional(),
+    value: z.union([z.string().max(1000), z.number()]).optional().nullable()
+  })).max(30).optional(),
+  occurrence_date: z.coerce.date().optional().nullable().or(z.literal('')),
   expense_period_start: z.coerce.date(),
   expense_period_end: z.coerce.date(),
   sender: z.string().max(200).optional().nullable().or(z.literal('')),
@@ -70,6 +81,9 @@ const caseSchemaZod = z.object({
   installment_count: z.number().min(1),
   collection_start_month: z.string().min(1).max(20),
   monthly_deduction: z.number().min(0),
+  payroll_month: z.string().max(20).optional().nullable().or(z.literal('')),
+  settlement_note: z.string().max(2000).optional().nullable().or(z.literal('')),
+  labor_consent: z.boolean().optional(),
   isHostCompanyCase: z.boolean().optional(),
   hasAccountNotification: z.boolean().optional(),
   hasSupportNotification: z.boolean().optional(),
@@ -136,47 +150,21 @@ router.post('/', requireRole('admin', 'account', 'support'), async (req, res) =>
     const validatedData = caseSchemaZod.parse(req.body);
     
 
-    if (validatedData.expense_type === 'others') {
-      if (!validatedData.advancer_category || !validatedData.bearing_party || !validatedData.payment_process_type) {
-        return res.status(400).json({ message: '「その他」を選択した場合は、立替者カテゴリ、負担先、支払処理タイプをすべて指定してください。' });
-      }
+    // 経費設定 (費用種別マスタ): 有効/無効・金額必須・添付必須・必須の追加入力項目
+    const typeRuleError = await checkExpenseTypeRules(validatedData, validatedData.receipts);
+    if (typeRuleError) {
+      return res.status(400).json({ message: typeRuleError });
     }
 
-    const validation = await validateBackendExpenseAmount(
-      validatedData.expense_type, 
-      validatedData.expense_amount, 
-      {
-        sender: validatedData.sender,
-        recipient: validatedData.recipient,
-        departure: validatedData.departure,
-        destination: validatedData.destination,
-        transport_method: validatedData.transport_method
-      }
-    );
-    if (!validation.isValid) {
-      return res.status(400).json({ message: `Entered amount exceeds the suggested amount of ¥${validation.expected.toLocaleString()}` });
+    // 処理区分 is decided here from 立替者 × 負担先; a value sent by the client is not trusted
+    const processType = await resolveProcessType(validatedData.advancer_category, validatedData.bearing_party);
+    if (!processType) {
+      return res.status(400).json({ message: PROCESS_TYPE_ERROR_MESSAGE });
     }
+    validatedData.payment_process_type = processType;
 
-    // Auto-generate case_id if not present
-    if (!validatedData.case_id) {
-      const today = new Date();
-      const year = today.getFullYear();
-      
-      const lastCase = await Case.findOne({
-        case_id: new RegExp(`^CAS-${year}-`)
-      }).sort({ case_id: -1 });
-      
-      let nextCount = 1;
-      if (lastCase && lastCase.case_id) {
-        const match = lastCase.case_id.match(/CAS-\d{4}-(\d{4})/);
-        if (match) {
-          nextCount = parseInt(match[1], 10) + 1;
-        }
-      }
-      
-      const sequenceNumber = nextCount.toString().padStart(4, '0');
-      validatedData.case_id = `CAS-${year}-${sequenceNumber}`;
-    }
+    // 郵送費など: 処理金額 = MIN(実費, 上限). Over-limit amounts are accepted; only the limit is processed.
+    await applyLimitToRegistration(validatedData, ['total_expense', 'final_total_amount']);
 
     const hostCompanyPairing = isHostCompanyPairing(validatedData.advancer_category, validatedData.bearing_party);
     if (hostCompanyPairing) {
@@ -191,13 +179,21 @@ router.post('/', requireRole('admin', 'account', 'support'), async (req, res) =>
       validatedData.isHostCompanyCase = validatedData.case_type === 'Host Company Case';
     }
 
-    const newCase = new Case({
-      ...validatedData,
+    // labor_consent (checkbox) is stored as consentRecorded / consentDate
+    const { labor_consent, ...caseFields } = validatedData;
+    if (labor_consent) {
+      caseFields.consentRecorded = true;
+      caseFields.consentDate = new Date();
+    }
+
+    // case_id is auto-numbered (CAS-YYYY-NNNN); retried if two registrations race for the same number
+    const newCase = await saveWithSequentialId(Case, 'case_id', 'CAS', (case_id) => ({
+      ...caseFields,
+      case_id,
       registered_by: req.user?.username || validatedData.registered_by || 'account_user',
       registered_by_role: req.user?.role || validatedData.registered_by_role || 'account',
       hasSupportNotification: true
-    });
-    await newCase.save();
+    }));
     
     // Generate ledger and payment terms automatically
     await generateLedgerForCase(newCase);
@@ -243,6 +239,19 @@ router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) 
           });
         }
       }
+    }
+
+    if (validatedData.advancer_category || validatedData.bearing_party) {
+      const processType = await resolveProcessType(
+        validatedData.advancer_category || existing.advancer_category,
+        validatedData.bearing_party || existing.bearing_party
+      );
+      if (!processType) {
+        return res.status(400).json({ message: PROCESS_TYPE_ERROR_MESSAGE });
+      }
+      validatedData.payment_process_type = processType;
+    } else if (req.user.role === 'support') {
+      delete validatedData.payment_process_type;
     }
 
     const updatedCase = await Case.findOneAndUpdate(

@@ -60,7 +60,9 @@ router.post('/', requireRole('account', 'admin'), async (req, res) => {
       requireReceipt,
       applyPostageLimit,
       allowFreeExpenseName,
-      additionalFields
+      additionalFields,
+      isActive,
+      amountRequired
     } = req.body;
     if (!type || !label) {
       return res.status(400).json({ error: '種別（type）と名称（label）は必須です。' });
@@ -90,7 +92,9 @@ router.post('/', requireRole('account', 'admin'), async (req, res) => {
       requireReceipt: Boolean(requireReceipt),
       applyPostageLimit: Boolean(applyPostageLimit),
       allowFreeExpenseName: Boolean(allowFreeExpenseName),
-      additionalFields: Array.isArray(additionalFields) ? additionalFields : []
+      additionalFields: Array.isArray(additionalFields) ? additionalFields : [],
+      isActive: isActive === undefined ? true : Boolean(isActive),
+      amountRequired: amountRequired === undefined ? true : Boolean(amountRequired)
     });
 
     await newOption.save();
@@ -120,7 +124,9 @@ router.put('/:id', requireRole('account', 'admin'), async (req, res) => {
       requireReceipt,
       applyPostageLimit,
       allowFreeExpenseName,
-      additionalFields
+      additionalFields,
+      isActive,
+      amountRequired
     } = req.body;
     const option = await Option.findOne(buildOptionIdQuery(req.params.id));
     if (!option) {
@@ -163,9 +169,11 @@ router.put('/:id', requireRole('account', 'admin'), async (req, res) => {
       finalCostBearerRule: finalCostBearerRule !== undefined ? finalCostBearerRule : (option.finalCostBearerRule || ''),
       eligibleBearerTypes: eligibleBearerTypes !== undefined ? (Array.isArray(eligibleBearerTypes) ? eligibleBearerTypes : []) : (option.eligibleBearerTypes || []),
       requireReceipt: requireReceipt !== undefined ? Boolean(requireReceipt) : Boolean(option.requireReceipt),
-      applyPostageLimit: applyPostageLimit !== undefined ? Boolean(applyPostageLimit) : Boolean(option.applyPostageLimit),
+      applyPostageLimit: applyPostageLimit !== undefined ? Boolean(applyPostageLimit) : option.applyPostageLimit,
       allowFreeExpenseName: allowFreeExpenseName !== undefined ? Boolean(allowFreeExpenseName) : Boolean(option.allowFreeExpenseName),
       additionalFields: additionalFields !== undefined ? (Array.isArray(additionalFields) ? additionalFields : []) : (option.additionalFields || []),
+      isActive: isActive !== undefined ? Boolean(isActive) : option.isActive !== false,
+      amountRequired: amountRequired !== undefined ? Boolean(amountRequired) : option.amountRequired !== false,
       updatedAt: new Date()
     };
 

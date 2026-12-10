@@ -1,23 +1,28 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/apiFetch.js';
-import { validateExpenseAmount } from '../../utils/amountHelper.js';
 import { 
   toJP, 
   optionLabelJP, 
   getAutoFill, 
-  getPaymentMethod, 
+  determineProcessType, 
+  getProcessTypeLabel, 
+  isExpenseLimitApplied, 
+  applyExpenseLimit, 
+  getExpenseTypeSettings, 
+  buildAdditionalFieldValues, 
+  findMissingRequiredField, 
+  classifyParty, 
   normalizeOptionValue, 
   calculateSuggestedExpenseCost,
   sortExpenseTypes,
   getAvailableCollectionMethods,
   isHostCompanyPairing,
   isFarmParty,
-  PAYMENT_PROCESSING_OPTIONS,
-  getMergedPaymentOptions
 } from '../../utils/expenseRules.js';
 import { getDirection, calculateInstallments } from '../../utils/paymentUtils.js';
 import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, Landmark, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import ExpenseTypeExtraFields from '../common/ExpenseTypeExtraFields.jsx';
 import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { 
   lookupPostalRate, 
@@ -31,6 +36,12 @@ import SearchableRegionSelect from '../common/SearchableRegionSelect.jsx';
 
 
 
+
+// Local YYYY-MM-DD for today (used as the default 発生日)
+const todayLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export default function NewCase() {
   const [newCaseStep, setNewCaseStep] = useState(1);
@@ -47,7 +58,8 @@ export default function NewCase() {
     bearingParty: '',
     expense金額: '',
     suggested金額: 0,
-    advancerName: ''
+    advancerName: '',
+    occurrenceDate: todayLocal()
   }]);
   
   const [staffInfo, setStaffInfo] = useState({ fullName: '', id: '', location: '', branchAndFarmName: '', visaステータス: '', visaAvailableTime: '', availableWorkPlaces: [] });
@@ -204,7 +216,7 @@ export default function NewCase() {
     });
   }, [staffInfo.id]);
 
-  // Auto-Update Dependency: 支払処理タイプ / 立替者・負担先ペアリング → 回収方法 *
+  // Auto-Update Dependency: 処理区分 / 立替者・負担先ペアリング → 回収方法 *
   useEffect(() => {
     const paymentType = cases[0]?.advancerName || '';
     const advancer = cases[0]?.advancerCategory || '';
@@ -252,17 +264,18 @@ export default function NewCase() {
       delete newCases[index].hostCompany;
       delete newCases[index].wifiStartDate;
       delete newCases[index].remark;
+      delete newCases[index].otherExpenseDetail;
+      delete newCases[index].additionalValues;
       newCases[index].expense金額 = '';
       newCases[index].suggested金額 = 0;
 
-      const autoFill = getAutoFill(value, options.AdvancerCategory, options.BearingParty, options.ExpenseType);
+      const autoFill = getAutoFill(value, options.AdvancerCategory, options.BearingParty, options.ExpenseType, options.PaymentType);
       if (autoFill) {
         Object.assign(newCases[index], autoFill);
       } else if (value === 'others') {
-        const defaultAdv = options.AdvancerCategory.find(o => o.value.includes('project'))?.value || 'Select for each project';
-        const defaultBear = options.BearingParty.find(o => o.value.includes('project'))?.value || 'Select for each project';
-        newCases[index].advancerCategory = defaultAdv;
-        newCases[index].bearingParty = defaultBear;
+        // その他: the registrant picks 立替者 and 負担先 (no 'Select for each project' placeholder value)
+        newCases[index].advancerCategory = '';
+        newCases[index].bearingParty = '';
         newCases[index].advancerName = '';
       } else {
         // No auto-fill rule: reset to placeholders so stale values from a previous type don't carry over
@@ -273,7 +286,7 @@ export default function NewCase() {
     }
 
     if (field === 'advancerCategory' || field === 'bearingParty') {
-      newCases[index].advancerName = getPaymentMethod(newCases[index].advancerCategory, newCases[index].bearingParty);
+      newCases[index].advancerName = determineProcessType(newCases[index].advancerCategory, newCases[index].bearingParty, options.PaymentType);
     }
 
     const currentExpenseType = field === 'expenseType' ? value : newCases[index].expenseType;
@@ -332,6 +345,7 @@ export default function NewCase() {
       expense金額: '',
       suggested金額: 0,
       advancerName: '',
+      occurrenceDate: todayLocal(),
       receipts: [],
       remark: ''
     }]);
@@ -396,22 +410,37 @@ export default function NewCase() {
     }
   };
 
-  const totalExpense金額 = cases.reduce((sum, c) => sum + Number(c.expense金額 || 0), 0);
+  // 実費・上限・処理金額 of a case: 処理金額 = MIN(実費, 上限) for types with the limit setting (EN spec 5)
+  const amountsFor = (c) => applyExpenseLimit(c.expense金額, c.suggested金額, isExpenseLimitApplied(c.expenseType, options.ExpenseType));
+
+  const totalExpense金額 = cases.reduce((sum, c) => sum + amountsFor(c).processing, 0);
   const finalTotal金額 = totalExpense金額 + (includeBalance ? unsettledBalance : 0);
 
-  const direction = getDirection(cases[0].bearingParty || '');
+  // 処理区分 per case, decided from 立替者 × 負担先 (the server decides it again on save)
+  const caseProcessTypes = cases.map(c => determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType) || c.advancerName || '');
+  const caseDirections = caseProcessTypes.map(getDirection);
+  // Payroll section shown if any case pays the staff (ADD); collection plan if any case collects from the staff (DEDUCT)
+  const direction = caseDirections.includes('ADD') ? 'ADD' : caseDirections.includes('DEDUCT') ? 'DEDUCT' : 'NONE';
 
   // Calculate installments for preview
   const maxDeduction = 50000; // Mock setting
-  const installmentSchedule = direction === 'DEDUCT' ? calculateInstallments(finalTotal金額, installmentCount, collectionStartMonth || '2026-10') : [];
+  const installmentSchedule = direction === 'DEDUCT' ? calculateInstallments(finalTotal金額, installmentCount, collectionStartMonth || new Date().toISOString().slice(0, 7)) : [];
   const exceedsMax = installmentSchedule.some(inst => inst.amount > maxDeduction);
   const minInstallments = Math.ceil(finalTotal金額 / maxDeduction);
 
   const handle送信 = async () => {
     try {
-      const submissions = cases.map(caseItem => {
+      // Each case is sent one at a time: the server auto-numbers IDs, and parallel
+      // requests could race for the same number.
+      const submissions = cases.map((caseItem, caseIndex) => () => {
+        // Each case carries only its own amount; the previous unsettled balance is added to the first case only
+        const amounts = amountsFor(caseItem);
+        const caseAmount = amounts.processing;
+        const balanceForCase = caseIndex === 0 && includeBalance ? unsettledBalance : 0;
         const isHost = isHostCompanyPairing(caseItem.advancerCategory, caseItem.bearingParty);
-        const resolvedCollectionMethod = collectionMethod || (direction === 'DEDUCT' ? '給与控除' : '銀行振込');
+        // Provisional 回収方法 (経理部 sets the real one later); the model requires a value
+        const resolvedCollectionMethod = getAvailableCollectionMethods(caseProcessTypes[caseIndex], caseItem.advancerCategory, caseItem.bearingParty)[0]?.value
+          || (caseDirections[caseIndex] === 'DEDUCT' ? '給与控除' : '銀行振込');
         const payload = {
           case_type: isHost ? 'Host Company Case' : 'Office Case',
           isHostCompanyCase: isHost,
@@ -426,9 +455,13 @@ export default function NewCase() {
           visa_available_time: staffInfo.visaAvailableTime || null,
           expense_type: caseItem.expenseType,
           advancer_category: caseItem.advancerCategory,
-          payment_process_type: caseItem.advancerName || "direct_transfer",
+          payment_process_type: caseProcessTypes[caseIndex],
           bearing_party: caseItem.bearingParty,
-          expense_amount: parseFloat(caseItem.expense金額) || 0,
+          expense_amount: caseAmount,
+          actual_amount: amounts.actual,
+          limit_amount: amounts.limit,
+          additional_fields: buildAdditionalFieldValues(getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).additionalFields, caseItem.additionalValues),
+          occurrence_date: caseItem.occurrenceDate || null,
           expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
           expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
           sender: caseItem.sender || "",
@@ -441,12 +474,12 @@ export default function NewCase() {
             caseItem.otherExpenseDetail ? `【経費内容】${caseItem.otherExpenseDetail}` : '',
             caseItem.remark || caseItem.damageReason || ''
           ].filter(Boolean).join('\n'),
-          total_expense: totalExpense金額,
+          total_expense: caseAmount,
           currency: 'JPY',
-          previous_unsettled_balance: unsettledBalance,
-          includeBalance: includeBalance,
-          final_total_amount: finalTotal金額,
-          direction: direction,
+          previous_unsettled_balance: caseIndex === 0 ? unsettledBalance : 0,
+          includeBalance: caseIndex === 0 && includeBalance,
+          final_total_amount: caseAmount + balanceForCase,
+          direction: caseDirections[caseIndex],
           settlement_method: settlementMethod,
           expected_settlement_date: expectedSettlementDate || new Date().toISOString(),
           payroll_month: payrollMonth,
@@ -475,7 +508,16 @@ export default function NewCase() {
         });
       });
 
-      await Promise.all(submissions);
+      let savedCount = 0;
+      try {
+        for (const submit of submissions) {
+          await submit();
+          savedCount++;
+        }
+      } catch (err) {
+        if (savedCount > 0) err.message = `${savedCount}件は登録済みです。残りの送信に失敗しました: ${err.message}`;
+        throw err;
+      }
       toast.success(`${cases.length}件の案件をデータベースに送信しました！`);
       
       // Reset form
@@ -488,6 +530,7 @@ export default function NewCase() {
         expense金額: '',
         suggested金額: 0,
         advancerName: '',
+        occurrenceDate: todayLocal(),
         receipts: [],
         remark: ''
       }]);
@@ -735,7 +778,7 @@ export default function NewCase() {
                         onChange={(e) => updateCase(index, 'expenseType', e.target.value)}
                         className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
                         <option value="">種類を選択</option>
-                        {sortExpenseTypes(options.ExpenseType.filter(opt => !['Drugs'].includes(opt.value))).map((opt) => (
+                        {sortExpenseTypes(options.ExpenseType.filter(opt => opt.isActive !== false && !['Drugs'].includes(opt.value))).map((opt) => (
                           <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
                         ))}
                       </select>
@@ -776,26 +819,25 @@ export default function NewCase() {
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">支払処理タイプ <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <select 
-                        value={caseItem.advancerName || ''}
-                        onChange={(e) => updateCase(index, 'advancerName', e.target.value)}
-                        className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
-                        <option value="">支払処理タイプを選択</option>
-                        {getMergedPaymentOptions(options.PaymentType).map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">処理区分 <span className="ml-1 text-xs font-normal text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">自動判定</span></label>
+                    <div className="w-full min-h-[38px] px-3 sm:px-4 py-2 border border-gray-200 bg-gray-50 rounded-md text-sm flex items-center" aria-live="polite">
+                      {caseItem.advancerName ? (
+                        <span className="font-medium text-gray-800">{getProcessTypeLabel(caseItem.advancerName, options.PaymentType)}</span>
+                      ) : (
+                        <span className="text-gray-400">
+                          {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
+                            ? 'この組み合わせの処理区分はありません'
+                            : '立替者と負担先を選ぶと自動で決まります'}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-                      <label className="block text-sm font-bold text-gray-700">経費金額 (¥) <span className="text-red-500">*</span></label>
+                      <label className="block text-sm font-bold text-gray-700">経費金額 (¥) {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).amountRequired && <span className="text-red-500">*</span>}</label>
                       {caseItem.suggested金額 > 0 && (
                         <span className="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-medium border border-blue-200">
-                          目安: ¥{Number(caseItem.suggested金額).toLocaleString()}
+                          {isExpenseLimitApplied(caseItem.expenseType, options.ExpenseType) ? '上限' : '目安'}: ¥{Number(caseItem.suggested金額).toLocaleString()}
                         </span>
                       )}
                     </div>
@@ -807,14 +849,20 @@ export default function NewCase() {
                       className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-900 font-medium text-sm" 
                     />
                     {(() => {
-                      const validation = validateExpenseAmount(caseItem.expense金額, caseItem.suggested金額);
-                      if (!validation.isValid) {
+                      const amounts = amountsFor(caseItem);
+                      const suggested = Number(caseItem.suggested金額) || 0;
+                      if (amounts.excess > 0) {
                         return (
-                          <div 
-                            onClick={() => updateCase(index, 'expense金額', caseItem.suggested金額)}
-                            className="mt-2 text-xs text-red-600 font-medium flex items-center bg-red-50 px-3 py-1.5 rounded border border-red-200 cursor-pointer hover:bg-red-100 transition-colors">
-                            {validation.message} （クリックして適用）
-                          </div>
+                          <p role="status" className="mt-2 text-xs text-amber-800 font-medium bg-amber-50 px-3 py-1.5 rounded border border-amber-200">
+                            上限 ¥{amounts.limit.toLocaleString()}。超えた ¥{amounts.excess.toLocaleString()} は対象外です。処理金額は ¥{amounts.processing.toLocaleString()} になります。
+                          </p>
+                        );
+                      }
+                      if (amounts.limit === null && suggested > 0 && amounts.actual > suggested) {
+                        return (
+                          <p role="status" className="mt-2 text-xs text-amber-800 font-medium bg-amber-50 px-3 py-1.5 rounded border border-amber-200">
+                            目安 ¥{suggested.toLocaleString()} を超えています。処理金額は入力した金額のままです。
+                          </p>
                         );
                       }
                       return null;
@@ -822,8 +870,27 @@ export default function NewCase() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">発生日 <span className="text-red-500">*</span></label>
+                    <input
+                      type="date"
+                      value={caseItem.occurrenceDate || ''}
+                      onChange={(e) => updateCase(index, 'occurrenceDate', e.target.value)}
+                      className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm"
+                    />
+                    <p className="mt-1 text-xs text-gray-400">経費が発生した日（月次処理の基準日）</p>
+                  </div>
+                </div>
+
                 <div key={`${caseItem.expenseType || 'none'}-${index}`}>
                   {renderDynamicFields(caseItem.expenseType, index, caseItem)}
+                  <ExpenseTypeExtraFields
+                    settings={getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType)}
+                    caseItem={caseItem}
+                    index={index}
+                    onChange={updateCase}
+                  />
                 </div>
               </div>
             </div>
@@ -1105,7 +1172,7 @@ export default function NewCase() {
                 )}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-2">請求書/領収書のアップロード <span className="text-xs text-gray-400 font-normal ml-1">（任意）</span></label>
+                    <label className="block text-sm font-bold text-gray-700 mb-2">請求書/領収書のアップロード {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).requireReceipt ? <span className="text-red-500 ml-0.5">*</span> : <span className="text-xs text-gray-400 font-normal ml-1">（任意）</span>}</label>
                     <div className={`border-2 border-dashed ${caseItem.receipts && caseItem.receipts.length > 0 ? 'border-green-400 bg-green-50/20' : 'border-gray-300'} rounded-lg p-4 text-center hover:bg-gray-50 transition-colors cursor-pointer relative`}>
                       <input type="file" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={(e) => handleFileUpload(e, index)} />
                       <FileText className={`w-6 h-6 mx-auto mb-2 ${caseItem.receipts && caseItem.receipts.length > 0 ? 'text-green-500' : 'text-gray-400'}`} />
@@ -1168,17 +1235,27 @@ export default function NewCase() {
                 }
                 for (let i = 0; i < cases.length; i++) {
                   const c = cases[i];
-                  if (!c.expenseType || c.expenseType === '種類を選択' || !c.advancerCategory || c.advancerCategory === 'カテゴリを選択' || !c.bearingParty || c.bearingParty === '負担先を選択' || c.expense金額 === '' || c.expense金額 === null || c.expense金額 === undefined || Number(c.expense金額) <= 0) {
+                  const typeSettings = getExpenseTypeSettings(c.expenseType, options.ExpenseType);
+                  const amountMissing = c.expense金額 === '' || c.expense金額 === null || c.expense金額 === undefined || Number(c.expense金額) <= 0;
+                  if (!c.expenseType || c.expenseType === '種類を選択' || !c.advancerCategory || c.advancerCategory === 'カテゴリを選択' || !c.bearingParty || c.bearingParty === '負担先を選択' || (typeSettings.amountRequired && amountMissing) || Number(c.expense金額) < 0) {
                     toast.error(`案件カテゴリ #${i+1} の必要な項目をすべて入力してください。`);
                     return;
                   }
-                  const validation = validateExpenseAmount(c.expense金額, c.suggested金額);
-                  if (!validation.isValid) {
-                    toast.error(`第${i + 1}行: ${validation.message}`);
+                  if (!determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType)) {
+                    toast.error(`案件カテゴリ #${i+1}：この立替者と負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
                     return;
                   }
-                  if (c.advancerCategory !== 'Office' && !c.advancerName) {
-                    toast.error(`案件カテゴリ #${i+1} の支払処理タイプを入力してください。`);
+                  if (!c.occurrenceDate) {
+                    toast.error(`案件カテゴリ #${i+1} の発生日を入力してください。`);
+                    return;
+                  }
+                  const missingField = findMissingRequiredField(typeSettings.additionalFields, c.additionalValues);
+                  if (missingField) {
+                    toast.error(`案件カテゴリ #${i+1} の「${missingField}」を入力してください。`);
+                    return;
+                  }
+                  if (typeSettings.requireReceipt && (!c.receipts || c.receipts.length === 0)) {
+                    toast.error(`案件カテゴリ #${i+1} の請求書または領収書をアップロードしてください（この種類は添付が必須です）。`);
                     return;
                   }
                 }
@@ -1222,11 +1299,17 @@ export default function NewCase() {
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">未精算残高を合計に含めますか？</label>
                   <div className="flex items-center mt-3">
-                    <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
-                      <input type="checkbox" name="toggle" id="toggle" checked={includeBalance} onChange={e => setIncludeBalance(e.target.checked)} className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer" />
-                      <label htmlFor="toggle" className="toggle-label block overflow-hidden h-5 rounded-full bg-gray-300 cursor-pointer"></label>
-                    </div>
-                    <span className="text-gray-500 text-sm font-medium">残高を含める</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={includeBalance}
+                      aria-label="残高を含める"
+                      onClick={() => setIncludeBalance(v => !v)}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#162D50] ${includeBalance ? 'bg-[#162D50]' : 'bg-gray-300'}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200 ${includeBalance ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                    <span className="ml-3 text-gray-500 text-sm font-medium">残高を含める</span>
                   </div>
                 </div>
               </div>
@@ -1250,7 +1333,7 @@ export default function NewCase() {
                     <span>立替者への精算 (Settlement to advancer)</span>
                   </div>
                   <span className="self-start sm:self-auto bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-1 rounded border border-blue-400">
-                    Company-borne (負担先: {cases[0].bearingParty}) → 給与加算
+                    給与上乗せ（立替者へ給与で精算）
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
@@ -1288,118 +1371,6 @@ export default function NewCase() {
             </div>
           )}
 
-          {direction === 'DEDUCT' && (
-            <div className="bg-white border border-gray-200 rounded-lg shadow-xs mt-6">
-              <div className="p-4 sm:p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div className="flex items-center text-[#162D50] font-bold text-sm sm:text-base">
-                    <FileText className="w-4 h-4 mr-2 shrink-0" />
-                    <span>負担先からの回収 (Collection from responsible party)</span>
-                  </div>
-                  <span className={`self-start sm:self-auto text-xs font-medium px-2.5 py-1 rounded border ${isHostCompanyPairing(cases[0]?.advancerCategory, cases[0]?.bearingParty) ? 'bg-purple-100 text-purple-800 border-purple-400' : 'bg-red-100 text-red-800 border-red-400'}`}>
-                    {isHostCompanyPairing(cases[0]?.advancerCategory, cases[0]?.bearingParty) 
-                      ? `ホスト会社案件 (${cases[0]?.advancerCategory} ↔ ${cases[0]?.bearingParty})`
-                      : `Employee-borne (負担先: ${cases[0]?.bearingParty}) → 給与控除`}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">回収方法 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      {(() => {
-                        const available = getAvailableCollectionMethods(
-                          cases[0]?.advancerName || 'salary_deduction',
-                          cases[0]?.advancerCategory || '',
-                          cases[0]?.bearingParty || ''
-                        );
-                        return (
-                          <select 
-                            value={collectionMethod} 
-                            onChange={e => setCollectionMethod(e.target.value)} 
-                            className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-700 appearance-none text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]">
-                            {available.map(opt => (
-                              <option key={opt.value} value={opt.value}>{opt.label}</option>
-                            ))}
-                          </select>
-                        );
-                      })()}
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">分割回数 (Installments) <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      {isHostCompanyPairing(cases[0]?.advancerCategory, cases[0]?.bearingParty) ? (
-                        <select 
-                          value={1} 
-                          disabled 
-                          className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none bg-gray-100 text-gray-700 text-sm cursor-not-allowed">
-                          <option value={1}>一括払い (Single Payment / Lump-sum)</option>
-                        </select>
-                      ) : (
-                        <select value={installmentCount} onChange={e => setInstallmentCount(Number(e.target.value))} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm">
-                          <option value={1}>一括払い (Lump-sum)</option>
-                          {[...Array(5)].map((_, i) => (
-                            <option key={i+2} value={i+2}>{i+2}回払い</option>
-                          ))}
-                        </select>
-                      )}
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">回収開始月 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <input type="month" value={collectionStartMonth} onChange={e => setCollectionStartMonth(e.target.value)} min={new Date().toISOString().slice(0, 7)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-                    </div>
-                  </div>
-                </div>
-
-                {collectionStartMonth && finalTotal金額 > 0 && (
-                  <div className="mb-6">
-                    <label className="block text-sm font-bold text-gray-700 mb-2">控除スケジュールプレビュー (Deduction Schedule Preview)</label>
-                    <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                      <table className="w-full min-w-[500px] text-xs sm:text-sm text-left text-gray-500 border border-gray-200">
-                        <thead className="text-xs text-gray-700 uppercase bg-gray-50">
-                          <tr>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">No.</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Month</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Amount</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Remaining</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {installmentSchedule.map((inst) => (
-                            <tr key={inst.no} className={`bg-white border-b ${inst.amount > maxDeduction ? 'bg-red-50' : ''}`}>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3">{inst.no}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3">{inst.month}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3 text-red-600 font-semibold">¥{inst.amount.toLocaleString()}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3">¥{inst.remaining.toLocaleString()}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3"><span className="bg-gray-100 text-gray-800 text-xs px-2 py-0.5 rounded font-medium">SCHEDULED</span></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    {exceedsMax && (
-                      <div className="mt-2 text-red-600 text-xs sm:text-sm flex items-start sm:items-center">
-                        <AlertTriangle className="w-4 h-4 mr-1 shrink-0 mt-0.5 sm:mt-0" />
-                        <span>毎月の控除額が上限（¥{maxDeduction.toLocaleString()}）を超えています。少なくとも {minInstallments} 回以上の分割払いを推奨します。</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-                
-                <div className="flex items-start mt-4">
-                  <input type="checkbox" id="laborConsent" checked={laborConsent} onChange={e => setLaborConsent(e.target.checked)} className="mt-1 w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 shrink-0 cursor-pointer" />
-                  <label htmlFor="laborConsent" className="ml-2.5 text-xs sm:text-sm font-medium text-gray-900 leading-relaxed cursor-pointer">
-                    労使協定の確認（従業員の同意済み）/ Employee consent confirmed (Labor Standards Act Art. 24) <span className="text-red-500">*</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* Navigation Buttons for Step 2 */}
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 sm:space-x-4 mt-6">
@@ -1415,25 +1386,17 @@ export default function NewCase() {
                     toast.error('必須項目をすべて入力してください。');
                     return;
                   }
-                } else {
-                  if (!collectionStartMonth) {
-                    toast.error('回収開始月を入力してください。');
-                    return;
-                  }
-                  if (!laborConsent) {
-                    toast.error('労使協定の確認（同意）にチェックを入れてください。');
-                    return;
-                  }
                 }
+                // 回収方法・分割回数・回収開始月 (DEDUCT) are set later by 経理部, not at registration.
 
                 if (staffInfo.visaAvailableTime) {
                   const visaDate = new Date(staffInfo.visaAvailableTime);
                   let isVisaInvalid = false;
-                  
+
                   if (direction === 'ADD') {
                     const expectedDate = new Date(expectedSettlementDate);
                     if (visaDate < expectedDate) isVisaInvalid = true;
-                  } else {
+                  } else if (collectionStartMonth) {
                     let finalPlanDate = new Date(collectionStartMonth + '-01');
                     if (installmentCount > 1) {
                       finalPlanDate.setMonth(finalPlanDate.getMonth() + installmentCount - 1);
@@ -1450,7 +1413,7 @@ export default function NewCase() {
 
                 setNewCaseStep(3);
               }}
-              className={`w-full sm:w-auto justify-center px-8 py-3 rounded-md font-bold text-sm flex items-center transition-colors shadow-xs cursor-pointer ${((direction === 'ADD' && (!payrollMonth || !expectedSettlementDate)) || (direction === 'DEDUCT' && (!collectionStartMonth || !laborConsent))) ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#0A192F] text-white hover:bg-[#162D50]'}`}
+              className={`w-full sm:w-auto justify-center px-8 py-3 rounded-md font-bold text-sm flex items-center transition-colors shadow-xs cursor-pointer ${(direction === 'ADD' && (!payrollMonth || !expectedSettlementDate)) ?'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#0A192F] text-white hover:bg-[#162D50]'}`}
             >
               次へ <ArrowRight className="w-4 h-4 ml-2" />
             </button>
@@ -1498,14 +1461,38 @@ export default function NewCase() {
                           <span className="text-gray-500">種類 #{i+1}</span>
                           <span className="font-bold text-[#162D50]">{c.expenseType}</span>
                         </div>
+                        {(() => {
+                          const amounts = amountsFor(c);
+                          return amounts.limit !== null ? (
+                            <>
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">実費</span>
+                                <span className="font-medium text-gray-700">¥ {amounts.actual.toLocaleString()}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">上限</span>
+                                <span className="font-medium text-gray-700">¥ {amounts.limit.toLocaleString()}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">処理金額</span>
+                                <span className="font-bold text-[#162D50]">¥ {amounts.processing.toLocaleString()}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-500">金額</span>
+                              <span className="font-bold text-[#162D50]">¥ {amounts.processing.toLocaleString()}</span>
+                            </div>
+                          );
+                        })()}
                         <div className="flex justify-between items-center">
-                          <span className="text-gray-500">金額</span>
-                          <span className="font-bold text-[#162D50]">¥ {Number(c.expense金額).toLocaleString()}</span>
+                          <span className="text-gray-500">発生日</span>
+                          <span className="font-medium text-gray-700">{c.occurrenceDate || '-'}</span>
                         </div>
                         {c.advancerName && (
                           <div className="flex justify-between items-center">
-                            <span className="text-gray-500">支払処理</span>
-                            <span className="font-medium text-gray-700">{toJP(c.advancerName)}</span>
+                            <span className="text-gray-500">処理区分</span>
+                            <span className="font-medium text-gray-700">{getProcessTypeLabel(c.advancerName, options.PaymentType)}</span>
                           </div>
                         )}
                       </div>
@@ -1526,7 +1513,7 @@ export default function NewCase() {
                 <div className="space-y-3 sm:space-y-4 text-xs sm:text-sm">
                   <div className="flex justify-between items-center">
                     <span className="text-blue-200">支払い方向</span>
-                    <span className="font-medium">{direction === 'ADD' ? '給与加算 (Addition)' : '給与控除 (Deduction)'}</span>
+                    <span className="font-medium">{direction === 'ADD' ? '給与上乗せ (Addition)' : direction === 'DEDUCT' ? '給与天引き (Deduction)' : '給与処理なし'}</span>
                   </div>
                   {direction === 'ADD' ? (
                     <>
@@ -1540,22 +1527,9 @@ export default function NewCase() {
                       </div>
                     </>
                   ) : (
-                    <>
-                      <div className="flex justify-between items-center">
-                        <span className="text-blue-200">分割回数</span>
-                        <span className="font-medium">{installmentCount}回払い</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-blue-200">回収開始月</span>
-                        <span className="font-medium">{collectionStartMonth}</span>
-                      </div>
-                      {installmentCount > 1 && (
-                        <div className="flex justify-between items-center border-t border-blue-800/50 pt-3 mt-3">
-                          <span className="text-blue-200">初回控除額</span>
-                          <span className="font-bold text-white text-base sm:text-lg">¥ {installmentSchedule[0]?.amount.toLocaleString()}</span>
-                        </div>
-                      )}
-                    </>
+                    <p className="text-blue-200 text-xs leading-relaxed">
+                      回収方法・分割回数・回収開始月は、登録後に経理部で設定します。
+                    </p>
                   )}
                 </div>
               </div>

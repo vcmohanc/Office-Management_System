@@ -81,9 +81,9 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
   ];
 
   const navItems = allNavItems.filter(item => {
-    // Admin sees all departments except 事業部門, Expense SetUp, and Settings
+    // Admin sees everything except 事業部門 (including 経費設定, which admins manage as master data)
     if (!user || user.role === 'admin') {
-      return item.name !== '事業部門' && item.name !== 'Expense SetUp';
+      return item.name !== '事業部門';
     }
     
     // Other roles see their department and Settings

@@ -19,6 +19,7 @@ import {
 import toast from 'react-hot-toast';
 import { toastConfirm } from '../../utils/toastConfirm.jsx';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { putJson } from '../../utils/putJson.js';
 import { 
   flattenPrefectures, 
   loadTravelRateMatrix, 
@@ -749,15 +750,9 @@ export default function TravelRateMatrix({ regions = [] }) {
     const standardRates = generateInitialTravelRates(regions);
     setRates(standardRates);
     saveTravelRateMatrix(standardRates);
-    try {
-      await apiFetch('/api/expenses/travel-rates', {
-        method: 'PUT',
-        body: JSON.stringify(standardRates)
-      });
-    } catch (e) {
-      console.warn('Failed to sync reset to remote server:', e);
-    }
-    toast.success('標準交通費に初期化しました');
+    const result = await putJson('/api/expenses/travel-rates', standardRates);
+    if (result.ok) toast.success('標準交通費に初期化しました');
+    else toast.error(`サーバーへの保存に失敗しました（この端末にだけ一時保存されています）: ${result.message}`);
   };
 
   // Save matrix to local storage & backend API
@@ -781,18 +776,12 @@ export default function TravelRateMatrix({ regions = [] }) {
       saveTravelRateMatrix(sanitized);
       saveTransportModeSettings(transportSettings);
 
-      // 2. Persist to server backend API
-      try {
-        await apiFetch('/api/expenses/travel-rates', {
-          method: 'PUT',
-          body: JSON.stringify(sanitized)
-        });
-      } catch (apiErr) {
-        console.warn('Failed to sync travel rates to remote API, saved locally:', apiErr);
-      }
+      // 2. Persist to server backend API (report failures instead of claiming success)
+      const result = await putJson('/api/expenses/travel-rates', sanitized);
 
       setRates(sanitized);
-      toast.success('交通費の変更が保存されました！');
+      if (result.ok) toast.success('交通費の変更が保存されました！');
+      else toast.error(`サーバーへの保存に失敗しました（この端末にだけ一時保存されています）: ${result.message}`);
     } catch (err) {
       console.error('Error saving travel rate matrix:', err);
       toast.error(`変更の保存中にエラーが発生しました: ${err.message || err}`);

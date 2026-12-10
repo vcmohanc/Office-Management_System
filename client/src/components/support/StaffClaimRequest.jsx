@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from '../../utils/apiFetch.js';
-import { validateExpenseAmount } from '../../utils/amountHelper.js';
 import { 
   toJP, 
   optionLabelJP, 
   getAutoFill, 
-  getPaymentMethod, 
+  determineProcessType, 
+  getProcessTypeLabel, 
+  isExpenseLimitApplied, 
+  applyExpenseLimit, 
+  getExpenseTypeSettings, 
+  buildAdditionalFieldValues, 
+  findMissingRequiredField, 
+  classifyParty, 
   normalizeOptionValue, 
   calculateSuggestedExpenseCost,
   sortExpenseTypes,
-  PAYMENT_PROCESSING_OPTIONS,
-  getMergedPaymentOptions,
   getAvailableCollectionMethods,
   isHostCompanyPairing,
   isFarmParty
@@ -18,6 +22,7 @@ import {
 import { getDirection, calculateInstallments } from '../../utils/paymentUtils.js';
 import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, Landmark, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import ExpenseTypeExtraFields from '../common/ExpenseTypeExtraFields.jsx';
 import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { 
   lookupPostalRate, 
@@ -198,7 +203,7 @@ export default function StaffClaimRequest() {
     });
   }, [staffInfo.id]);
 
-  // Auto-Update Dependency: 支払処理タイプ / 立替者・負担先ペアリング → 回収方法 *
+  // Auto-Update Dependency: 処理区分 / 立替者・負担先ペアリング → 回収方法 *
   useEffect(() => {
     const paymentType = cases[0]?.advancerName || '';
     const advancer = cases[0]?.advancerCategory || '';
@@ -264,17 +269,18 @@ export default function StaffClaimRequest() {
       delete newCases[index].hostCompany;
       delete newCases[index].wifiStartDate;
       delete newCases[index].remark;
+      delete newCases[index].otherExpenseDetail;
+      delete newCases[index].additionalValues;
       newCases[index].expense金額 = '';
       newCases[index].suggested金額 = 0;
 
-      const autoFill = getAutoFill(value, options.AdvancerCategory, options.BearingParty, options.ExpenseType);
+      const autoFill = getAutoFill(value, options.AdvancerCategory, options.BearingParty, options.ExpenseType, options.PaymentType);
       if (autoFill) {
         Object.assign(newCases[index], autoFill);
       } else if (value === 'others') {
-        const defaultAdv = options.AdvancerCategory.find(o => o.value.includes('project'))?.value || 'Select for each project';
-        const defaultBear = options.BearingParty.find(o => o.value.includes('project'))?.value || 'Select for each project';
-        newCases[index].advancerCategory = defaultAdv;
-        newCases[index].bearingParty = defaultBear;
+        // その他: the registrant picks 立替者 and 負担先 (no 'Select for each project' placeholder value)
+        newCases[index].advancerCategory = '';
+        newCases[index].bearingParty = '';
         newCases[index].advancerName = '';
       } else {
         // No auto-fill rule: reset to placeholders so stale values from a previous type don't carry over
@@ -285,7 +291,7 @@ export default function StaffClaimRequest() {
     }
 
     if (field === 'advancerCategory' || field === 'bearingParty') {
-      newCases[index].advancerName = getPaymentMethod(newCases[index].advancerCategory, newCases[index].bearingParty);
+      newCases[index].advancerName = determineProcessType(newCases[index].advancerCategory, newCases[index].bearingParty, options.PaymentType);
     }
 
     const currentExpenseType = field === 'expenseType' ? value : newCases[index].expenseType;
@@ -408,10 +414,17 @@ export default function StaffClaimRequest() {
     }
   };
 
-  const totalExpense金額 = cases.reduce((sum, c) => sum + Number(c.expense金額 || 0), 0);
+  // 実費・上限・処理金額 of a case: 処理金額 = MIN(実費, 上限) for types with the limit setting (EN spec 5)
+  const amountsFor = (c) => applyExpenseLimit(c.expense金額, c.suggested金額, isExpenseLimitApplied(c.expenseType, options.ExpenseType));
+
+  const totalExpense金額 = cases.reduce((sum, c) => sum + amountsFor(c).processing, 0);
   const finalTotal金額 = totalExpense金額 + (includeBalance ? unsettledBalance : 0);
 
-  const direction = getDirection(cases[0].bearingParty || '');
+  // 処理区分 per case, decided from 立替者 × 負担先 (the server decides it again on save)
+  const caseProcessTypes = cases.map(c => determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType) || c.advancerName || '');
+  const caseDirections = caseProcessTypes.map(getDirection);
+  // Payroll section shown if any case pays the staff (ADD); collection plan if any case collects from the staff (DEDUCT)
+  const direction = caseDirections.includes('ADD') ? 'ADD' : caseDirections.includes('DEDUCT') ? 'DEDUCT' : 'NONE';
 
   // Calculate installments for preview
   const maxDeduction = 50000; // Mock setting
@@ -421,7 +434,13 @@ export default function StaffClaimRequest() {
 
   const handle送信 = async () => {
     try {
-      const submissions = cases.map(caseItem => {
+      // Each case is sent one at a time: the server auto-numbers IDs, and parallel
+      // requests could race for the same number.
+      const submissions = cases.map((caseItem, caseIndex) => () => {
+        // Each case carries only its own amount; the previous unsettled balance is added to the first case only
+        const amounts = amountsFor(caseItem);
+        const caseAmount = amounts.processing;
+        const balanceForCase = caseIndex === 0 && includeBalance ? unsettledBalance : 0;
         const isHost = isHostCompanyPairing(caseItem.advancerCategory, caseItem.bearingParty);
         const payload = {
           case_type: isHost ? 'Host Company Case' : 'Office Case',
@@ -437,9 +456,12 @@ export default function StaffClaimRequest() {
           visa_available_time: staffInfo.visaAvailableTime || null,
           expense_type: caseItem.expenseType,
           advancer_category: caseItem.advancerCategory,
-          payment_process_types: caseItem.advancerName || "direct_transfer",
+          payment_process_types: caseProcessTypes[caseIndex],
           bearing_party: caseItem.bearingParty,
-          expense_amount: parseFloat(caseItem.expense金額) || 0,
+          expense_amount: caseAmount,
+          actual_amount: amounts.actual,
+          limit_amount: amounts.limit,
+          additional_fields: buildAdditionalFieldValues(getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).additionalFields, caseItem.additionalValues),
           expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
           expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
           sender: caseItem.sender || "",
@@ -452,17 +474,17 @@ export default function StaffClaimRequest() {
             caseItem.otherExpenseDetail ? `【経費内容】${caseItem.otherExpenseDetail}` : '',
             caseItem.remark || caseItem.damageReason || ''
           ].filter(Boolean).join('\n'),
-          total_expense_amount: totalExpense金額,
+          total_expense_amount: caseAmount,
           currency: 'JPY',
-          previous_unsettled_balance: unsettledBalance,
-          includeBalance: includeBalance,
-          final_total_amount: finalTotal金額,
-          direction: direction,
+          previous_unsettled_balance: caseIndex === 0 ? unsettledBalance : 0,
+          includeBalance: caseIndex === 0 && includeBalance,
+          final_total_amount: caseAmount + balanceForCase,
+          direction: caseDirections[caseIndex],
           settlement_method: settlementMethod,
           expected_settlement_date: expectedSettlementDate || new Date().toISOString(),
           payroll_month: payrollMonth,
           settlement_note: settlementNote,
-          collection_method: direction === 'DEDUCT' ? '給与控除' : collectionMethod,
+          collection_method: (caseDirections[caseIndex] === 'DEDUCT' && collectionMethod) || (caseDirections[caseIndex] === 'DEDUCT' ? '給与控除' : ''),
           installment_count: installmentCount,
             monthly_deduction: 0,
           collection_start_month: collectionStartMonth || payrollMonth || (expectedSettlementDate ? expectedSettlementDate.slice(0, 7) : new Date().toISOString().slice(0, 7)),
@@ -485,7 +507,16 @@ export default function StaffClaimRequest() {
         });
       });
 
-      await Promise.all(submissions);
+      let savedCount = 0;
+      try {
+        for (const submit of submissions) {
+          await submit();
+          savedCount++;
+        }
+      } catch (err) {
+        if (savedCount > 0) err.message = `${savedCount}件は登録済みです。残りの送信に失敗しました: ${err.message}`;
+        throw err;
+      }
       toast.success(`${cases.length}件の案件をデータベースに送信しました！`);
       
       // Reset form
@@ -745,7 +776,7 @@ export default function StaffClaimRequest() {
                         onChange={(e) => updateCase(index, 'expenseType', e.target.value)}
                         className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
                         <option value="">種類を選択</option>
-                        {sortExpenseTypes(options.ExpenseType.filter(opt => !['Drugs'].includes(opt.value))).map((opt) => (
+                        {sortExpenseTypes(options.ExpenseType.filter(opt => opt.isActive !== false && !['Drugs'].includes(opt.value))).map((opt) => (
                           <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
                         ))}
                       </select>
@@ -786,23 +817,28 @@ export default function StaffClaimRequest() {
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">支払処理タイプ <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <select 
-                        value={caseItem.advancerName || ''}
-                        onChange={(e) => updateCase(index, 'advancerName', e.target.value)}
-                        className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm text-gray-700 bg-white"
-                      >
-                        <option value="">支払処理タイプを選択</option>
-                        {getMergedPaymentOptions(options.PaymentType).map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">処理区分 <span className="ml-1 text-xs font-normal text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">自動判定</span></label>
+                    <div className="w-full min-h-[38px] px-3 sm:px-4 py-2 border border-gray-200 bg-gray-50 rounded-md text-sm flex items-center" aria-live="polite">
+                      {caseItem.advancerName ? (
+                        <span className="font-medium text-gray-800">{getProcessTypeLabel(caseItem.advancerName, options.PaymentType)}</span>
+                      ) : (
+                        <span className="text-gray-400">
+                          {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
+                            ? 'この組み合わせの処理区分はありません'
+                            : '立替者と負担先を選ぶと自動で決まります'}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">経費金額 (¥) <span className="text-red-500">*</span></label>
+                    <div className="flex items-center justify-between mb-1.5 sm:mb-2">
+                      <label className="block text-sm font-bold text-gray-700">経費金額 (¥) {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).amountRequired && <span className="text-red-500">*</span>}</label>
+                      {caseItem.suggested金額 > 0 && (
+                        <span className="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-medium border border-blue-200">
+                          {isExpenseLimitApplied(caseItem.expenseType, options.ExpenseType) ? '上限' : '目安'}: ¥{Number(caseItem.suggested金額).toLocaleString()}
+                        </span>
+                      )}
+                    </div>
                     <input 
                       type="number" 
                       value={caseItem.expense金額} 
@@ -811,14 +847,20 @@ export default function StaffClaimRequest() {
                       className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-900 font-medium text-sm" 
                     />
                     {(() => {
-                      const validation = validateExpenseAmount(caseItem.expense金額, caseItem.suggested金額);
-                      if (!validation.isValid) {
+                      const amounts = amountsFor(caseItem);
+                      const suggested = Number(caseItem.suggested金額) || 0;
+                      if (amounts.excess > 0) {
                         return (
-                          <div 
-                            onClick={() => updateCase(index, 'expense金額', caseItem.suggested金額)}
-                            className="mt-2 text-xs text-red-600 font-medium flex items-center bg-red-50 px-3 py-1.5 rounded border border-red-200 cursor-pointer hover:bg-red-100 transition-colors">
-                            {validation.message} （クリックして適用）
-                          </div>
+                          <p role="status" className="mt-2 text-xs text-amber-800 font-medium bg-amber-50 px-3 py-1.5 rounded border border-amber-200">
+                            上限 ¥{amounts.limit.toLocaleString()}。超えた ¥{amounts.excess.toLocaleString()} は対象外です。処理金額は ¥{amounts.processing.toLocaleString()} になります。
+                          </p>
+                        );
+                      }
+                      if (amounts.limit === null && suggested > 0 && amounts.actual > suggested) {
+                        return (
+                          <p role="status" className="mt-2 text-xs text-amber-800 font-medium bg-amber-50 px-3 py-1.5 rounded border border-amber-200">
+                            目安 ¥{suggested.toLocaleString()} を超えています。処理金額は入力した金額のままです。
+                          </p>
                         );
                       }
                       return null;
@@ -828,6 +870,12 @@ export default function StaffClaimRequest() {
 
                 <div key={`${caseItem.expenseType || 'none'}-${index}`}>
                   {renderDynamicFields(caseItem.expenseType, index, caseItem)}
+                  <ExpenseTypeExtraFields
+                    settings={getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType)}
+                    caseItem={caseItem}
+                    index={index}
+                    onChange={updateCase}
+                  />
                 </div>
               </div>
             </div>
@@ -1160,17 +1208,18 @@ export default function StaffClaimRequest() {
                 }
                 for (let i = 0; i < cases.length; i++) {
                   const c = cases[i];
-                  if (c.expenseType === '種類を選択' || c.advancerCategory === 'カテゴリを選択' || c.bearingParty === '負担先を選択' || !c.expense金額) {
+                  const typeSettings = getExpenseTypeSettings(c.expenseType, options.ExpenseType);
+                  if (!c.expenseType || c.expenseType === '種類を選択' || !c.advancerCategory || c.advancerCategory === 'カテゴリを選択' || !c.bearingParty || c.bearingParty === '負担先を選択' || (typeSettings.amountRequired && !(Number(c.expense金額) > 0)) || Number(c.expense金額) < 0) {
                     toast.error(`案件カテゴリ #${i+1} の必要な項目をすべて入力してください。`);
                     return;
                   }
-                  const validation = validateExpenseAmount(c.expense金額, c.suggested金額);
-                  if (!validation.isValid) {
-                    toast.error(`第${i + 1}行: ${validation.message}`);
+                  if (!determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType)) {
+                    toast.error(`案件カテゴリ #${i+1}：この立替者と負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
                     return;
                   }
-                  if (c.advancerCategory !== 'Office' && !c.advancerName) {
-                    toast.error(`案件カテゴリ #${i+1} の支払処理タイプを入力してください。`);
+                  const missingField = findMissingRequiredField(typeSettings.additionalFields, c.additionalValues);
+                  if (missingField) {
+                    toast.error(`案件カテゴリ #${i+1} の「${missingField}」を入力してください。`);
                     return;
                   }
                   if (!c.receipts || c.receipts.length === 0) {
@@ -1220,6 +1269,9 @@ export default function StaffClaimRequest() {
                   <div className="flex items-center mt-3">
                     <button
                       type="button"
+                      role="switch"
+                      aria-checked={includeBalance}
+                      aria-label="残高を含める"
                       onClick={() => setIncludeBalance(v => !v)}
                       className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none ${includeBalance ? 'bg-[#162D50]' : 'bg-gray-300'}`}
                     >
@@ -1447,14 +1499,34 @@ export default function StaffClaimRequest() {
                           <span className="text-gray-500">種類 #{i+1}</span>
                           <span className="font-bold text-[#162D50]">{c.expenseType}</span>
                         </div>
-                        <div className="flex justify-between items-center">
-                          <span className="text-gray-500">金額</span>
-                          <span className="font-bold text-[#162D50]">¥ {Number(c.expense金額).toLocaleString()}</span>
-                        </div>
+                        {(() => {
+                          const amounts = amountsFor(c);
+                          return amounts.limit !== null ? (
+                            <>
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">実費</span>
+                                <span className="font-medium text-gray-700">¥ {amounts.actual.toLocaleString()}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">上限</span>
+                                <span className="font-medium text-gray-700">¥ {amounts.limit.toLocaleString()}</span>
+                              </div>
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">処理金額</span>
+                                <span className="font-bold text-[#162D50]">¥ {amounts.processing.toLocaleString()}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="flex justify-between items-center">
+                              <span className="text-gray-500">金額</span>
+                              <span className="font-bold text-[#162D50]">¥ {amounts.processing.toLocaleString()}</span>
+                            </div>
+                          );
+                        })()}
                         {c.advancerName && (
                           <div className="flex justify-between items-center">
-                            <span className="text-gray-500">支払処理</span>
-                            <span className="font-medium text-gray-700">{toJP(c.advancerName)}</span>
+                            <span className="text-gray-500">処理区分</span>
+                            <span className="font-medium text-gray-700">{getProcessTypeLabel(c.advancerName, options.PaymentType)}</span>
                           </div>
                         )}
                       </div>
@@ -1475,7 +1547,7 @@ export default function StaffClaimRequest() {
                 <div className="space-y-3 sm:space-y-4 text-xs sm:text-sm">
                   <div className="flex justify-between items-center">
                     <span className="text-blue-200">支払い方向</span>
-                    <span className="font-medium">{direction === 'ADD' ? '給与加算 (Addition)' : '給与控除 (Deduction)'}</span>
+                    <span className="font-medium">{direction === 'ADD' ? '給与上乗せ (Addition)' : direction === 'DEDUCT' ? '給与天引き (Deduction)' : '給与処理なし'}</span>
                   </div>
                   {direction === 'DEDUCT' && (
                     <>

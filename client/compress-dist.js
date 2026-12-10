@@ -3,11 +3,10 @@ import fsSync from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { promisify } from 'util';
-import zstd from '@skhaz/zstd';
 
 const gzip = promisify(zlib.gzip);
 const brotli = promisify(zlib.brotliCompress);
-const zstdCompress = zstd.compress;
+const zstdCompress = promisify(zlib.zstdCompress);
 
 const extensionsToCompress = new Set(['.js', '.css', '.html', '.svg', '.json', '.wasm']);
 const distPath = path.resolve('dist');
@@ -25,7 +24,9 @@ async function processDirectory(dir) {
         const data = await fs.readFile(fullPath);
         
         // zstd -19 (max)
-        const zstdData = await zstdCompress(data, 19);
+        const zstdData = await zstdCompress(data, {
+          params: { [zlib.constants.ZSTD_c_compressionLevel]: 19 }
+        });
         await fs.writeFile(`${fullPath}.zst`, zstdData);
         
         // brotli 11 (max)

@@ -19,6 +19,10 @@ const caseSchema = new mongoose.Schema({
   payment_process_type: { type: String, required: true }, // Was advancerName
   bearing_party: { type: String, required: true },
   expense_amount: { type: Number, required: true },
+  actual_amount: { type: Number }, // 実費 (what was paid)
+  limit_amount: { type: Number }, // 上限 when MIN(実費, 上限) applied; expense_amount holds the 処理金額
+  additional_fields: { type: Array, default: [] }, // 追加入力項目 of the expense type: [{ name, type, value }]
+  occurrence_date: { type: Date }, // 発生日: basis for monthly processing
   expense_period_start: { type: Date, required: true },
   expense_period_end: { type: Date, required: true },
   sender: { type: String },
@@ -40,6 +44,8 @@ const caseSchema = new mongoose.Schema({
   installment_count: { type: Number, required: true },
   collection_start_month: { type: String, required: true },
   monthly_deduction: { type: Number, required: true },
+  payroll_month: { type: String, default: '' }, // 給与反映月 (YYYY-MM) for payroll additions
+  settlement_note: { type: String, default: '' }, // 精算メモ entered at registration
   paidTerms: { type: Number, default: 0 },
   bouncedCount: { type: Number, default: 0 },
   nextPaymentDate: { type: Date },

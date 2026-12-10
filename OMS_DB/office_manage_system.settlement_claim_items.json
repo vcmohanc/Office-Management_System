@@ -1,0 +1,60 @@
+[{
+  "_id": {
+    "$oid": "6ac9ed5b2ed00247831d3f71"
+  },
+  "caseId": "6ac9ed5b2ed00247831d3f6f",
+  "lineNo": 1,
+  "claimCode": "CAS-2026-0001",
+  "description": "Postage",
+  "incurredDate": {
+    "$date": "2026-10-10T07:46:35.717Z"
+  },
+  "amount": 10,
+  "createdAt": {
+    "$date": "2026-10-10T07:46:35.746Z"
+  },
+  "updatedAt": {
+    "$date": "2026-10-10T07:46:35.746Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6acda2bb3a323f3f11418d96"
+  },
+  "caseId": "6acda2bb3a323f3f11418d94",
+  "lineNo": 1,
+  "claimCode": "CAS-2026-0002",
+  "description": "Postage",
+  "incurredDate": {
+    "$date": "2026-10-08T00:00:00.000Z"
+  },
+  "amount": 530,
+  "createdAt": {
+    "$date": "2026-10-13T03:17:15.242Z"
+  },
+  "updatedAt": {
+    "$date": "2026-10-13T03:17:15.242Z"
+  },
+  "__v": 0
+},
+{
+  "_id": {
+    "$oid": "6ad5c97c9e940a7551d6eb11"
+  },
+  "caseId": "6ad5c97c9e940a7551d6eb0f",
+  "lineNo": 1,
+  "claimCode": "CAS-2026-0001",
+  "description": "Wifi",
+  "incurredDate": {
+    "$date": "2026-10-19T00:00:00.000Z"
+  },
+  "amount": 7845,
+  "createdAt": {
+    "$date": "2026-10-19T07:40:44.516Z"
+  },
+  "updatedAt": {
+    "$date": "2026-10-19T07:40:44.516Z"
+  },
+  "__v": 0
+}]
