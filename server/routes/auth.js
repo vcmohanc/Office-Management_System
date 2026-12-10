@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 import User from '../models/User.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
+import { normalizeDuties } from '../utils/permissions.js';
 
 
 const router = express.Router();
@@ -163,6 +164,7 @@ router.post('/login', authLimiter, async (req, res) => {
         id: user._id,
         username: user.username, 
         role: user.role,
+        duties: user.duties || {},
         assignedPartners: user.assignedPartners || [],
         assignedBranches: user.assignedBranches || []
       } 
@@ -258,6 +260,10 @@ router.put('/users/:id', verifyToken, async (req, res) => {
     }
 
     const { username, role, password, assignedPartners, assignedBranches } = req.body;
+    const duties = normalizeDuties(req.body.duties);
+    if (req.body.duties !== undefined && !isAdmin) {
+      return res.status(403).json({ error: 'Forbidden: only admins can change duties' });
+    }
 
     // Prevent role escalation by non-admins
     if (role && !isAdmin) {
@@ -278,6 +284,7 @@ router.put('/users/:id', verifyToken, async (req, res) => {
     const updateFields = {
       ...(username && { username: username.trim() }),
       ...(role && isAdmin && { role }),   // role only settable by admin
+      ...(duties && isAdmin && Object.fromEntries(Object.entries(duties).map(([k, v]) => [`duties.${k}`, v]))), // 担当は admin だけ
       ...(assignedPartners !== undefined && canManagePartners && { 
         assignedPartners: Array.isArray(assignedPartners) ? assignedPartners.filter(Boolean) : [] 
       }),

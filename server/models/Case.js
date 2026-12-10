@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { lifecycleSchemaFields } from './lifecycleFields.js';
 
 const caseSchema = new mongoose.Schema({
   _id: { type: mongoose.Schema.Types.Mixed, default: () => new mongoose.Types.ObjectId() },
@@ -22,6 +23,13 @@ const caseSchema = new mongoose.Schema({
   actual_amount: { type: Number }, // 実費 (what was paid)
   limit_amount: { type: Number }, // 上限 when MIN(実費, 上限) applied; expense_amount holds the 処理金額
   additional_fields: { type: Array, default: [] }, // 追加入力項目 of the expense type: [{ name, type, value }]
+  payer_name: { type: String, default: '' }, // 立替者（個人・農家）
+  target_category: { type: String, default: '' }, // 対象区分: staff / farm / other
+  target_name: { type: String, default: '' }, // 対象
+  installment_requested: { type: Boolean, default: false }, // 分割希望
+  installment_memo: { type: String, default: '' }, // 分割希望のメモ
+  attachments: { type: [{ _id: false, file: String, docType: String }], default: [] }, // 添付と書類の種類 (receipts are kept too)
+  type_details: { type: Object, default: {} }, // 種別ごとの項目 (寮名・診察代・備品名・WIFIのクライアントなど)
   occurrence_date: { type: Date }, // 発生日: basis for monthly processing
   expense_period_start: { type: Date, required: true },
   expense_period_end: { type: Date, required: true },
@@ -71,7 +79,8 @@ const caseSchema = new mongoose.Schema({
   consentDate: { type: Date },
   isHostCompanyCase: { type: Boolean, default: false },
   registered_by: { type: String, default: 'account_user' },
-  registered_by_role: { type: String, default: 'account' }
+  registered_by_role: { type: String, default: 'account' },
+  ...lifecycleSchemaFields
 }, { timestamps: true });
 
 export default mongoose.model('Case', caseSchema);

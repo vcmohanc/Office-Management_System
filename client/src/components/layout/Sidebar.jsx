@@ -12,6 +12,8 @@ import {
   ChevronsLeft,
   FilePlus,
   ListTodo,
+  ClipboardCheck,
+  TableProperties,
   CreditCard,
   Banknote,
   Plane,
@@ -27,6 +29,7 @@ import {
   Wallet,
   X
 } from 'lucide-react';
+import { can } from '../../utils/permissions.js';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 
@@ -42,8 +45,10 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
       label: '経理部門',
       icon: Building2,
       subItems: [
-        { name: 'New Case', label: '新規案件', icon: FilePlus },
+        { name: 'New Case', label: '新規案件', icon: FilePlus, permission: 'CREATE_RECORD' },
         { name: 'Case List', label: '案件一覧', icon: ListTodo },
+        { name: 'Case Ledger', label: '立替一覧', icon: TableProperties, permission: 'VIEW_PROCESSING' },
+        { name: 'Processing List', label: '処理一覧', icon: ClipboardCheck, permission: 'VIEW_PROCESSING' },
         { name: 'Paid Status', label: '支払台帳', icon: Banknote },
         { name: 'Payment Entry', label: '支払済請求書一覧', icon: CreditCard }
       ]
@@ -182,7 +187,7 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
                   {/* Sub items static */}
                   {hasSubItems && (!isCollapsed || mobileMenuOpen) && (
                     <div className={`mt-1 ml-4 pl-4 border-l border-gray-200 space-y-1 ${isCollapsed ? 'md:hidden' : ''}`}>
-                      {item.subItems.map(subItem => {
+                      {item.subItems.filter(subItem => !subItem.permission || can(user, subItem.permission)).map(subItem => {
                         const SubIcon = subItem.icon;
                         const isSubActive = activeTab === subItem.name;
                         return (

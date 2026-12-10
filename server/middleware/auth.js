@@ -12,11 +12,12 @@ export const verifyToken = async (req, res, next) => {
 
   try {
     const verified = jwt.verify(token.replace('Bearer ', ''), process.env.JWT_SECRET);
-    const user = await User.findById(verified.id).select('tokenVersion').lean();
+    const user = await User.findById(verified.id).select('tokenVersion duties').lean();
     if (!user || (user.tokenVersion ?? 0) !== (verified.tokenVersion ?? 0)) {
       return res.status(401).json({ error: 'Token has been revoked' });
     }
-    req.user = verified;
+    // 担当（内容確認・給与処理）は DB の今の値を使う。管理者が変えたら次の操作から効く
+    req.user = { ...verified, duties: user.duties || {} };
     next();
   } catch (error) {
     res.status(401).json({ error: 'Invalid or expired token' });

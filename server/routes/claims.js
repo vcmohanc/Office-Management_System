@@ -2,7 +2,8 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import Claim from '../models/Claim.js';
-import { verifyToken, requireRole } from '../middleware/auth.js';
+import { verifyToken } from '../middleware/auth.js';
+import { requirePermission } from '../utils/permissions.js';
 import { applyLimitToRegistration } from '../utils/amountHelper.js';
 import { expenseRules, isHostCompanyPairing, isValidCollectionMethodForPairing } from '../utils/expenseRules.js';
 import { caseEvents } from '../events.js';
@@ -11,6 +12,10 @@ import User from '../models/User.js';
 import { saveWithSequentialId } from '../utils/sequentialId.js';
 import { resolveProcessType, PROCESS_TYPE_ERROR_MESSAGE } from '../utils/processType.js';
 import { checkExpenseTypeRules } from '../utils/expenseTypeRules.js';
+import { writeAudit, auditRecordEdit } from '../utils/audit.js';
+import { registerLifecycleRoutes, checkStatusChange, checkStatusPermission, checkSupportEditable, cleanReason, STATUS_AUDIT_ACTION } from '../utils/recordLifecycle.js';
+import ProcessingItem from '../models/ProcessingItem.js';
+import { isPostApproval, processingAfterStatusChange, afterLegacyProcessing, syncPlannedAmount, CANCELLED, ON_HOLD } from '../utils/processing.js';
 
 const router = express.Router();
 
@@ -27,7 +32,9 @@ export const buildClaimQuery = (id) => {
   return { claim_id: id };
 };
 
-router.get('/', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+registerLifecycleRoutes(router, { Model: Claim, buildQuery: buildClaimQuery, kind: 'claim', codeField: 'claim_id', label: '請求' });
+
+router.get('/', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     let query = {};
     if (req.user.role === 'support') {
@@ -40,6 +47,11 @@ router.get('/', verifyToken, requireRole('admin', 'account', 'support'), async (
       query.isHostCompanyCase = req.query.isHostCompanyCase === 'true';
     }
 
+    // 取消は初期表示では隠す（?includeCancelled=true で表示）
+    if (req.query.includeCancelled !== 'true') {
+      query.status = { $ne: CANCELLED };
+    }
+
     const claims = await Claim.find(query).sort({ createdAt: -1 });
     res.json(claims);
   } catch (error) {
@@ -48,7 +60,7 @@ router.get('/', verifyToken, requireRole('admin', 'account', 'support'), async (
   }
 });
 
-router.get('/:id', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.get('/:id', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const claim = await Claim.findOne(buildClaimQuery(req.params.id));
     if (!claim) return res.status(404).json({ message: 'Claim not found' });
@@ -94,6 +106,14 @@ const claimSchemaZod = z.object({
     type: z.string().max(20).optional(),
     value: z.union([z.string().max(1000), z.number()]).optional().nullable()
   })).max(30).optional(),
+  payer_name: z.string().max(200).optional().or(z.literal('')),
+  target_category: z.enum(['staff', 'farm', 'other']).optional().or(z.literal('')),
+  target_name: z.string().max(200).optional().or(z.literal('')),
+  installment_requested: z.boolean().optional(),
+  installment_memo: z.string().max(2000).optional().or(z.literal('')),
+  attachments: z.array(z.object({ file: z.string().max(500), docType: z.string().max(50) })).max(50).optional(),
+  type_details: z.record(z.string().max(50), z.union([z.string().max(1000), z.number()])).optional(),
+  occurrence_date: z.coerce.date().optional().nullable().or(z.literal('')),
   expense_period_start: z.string().optional().nullable(),
   expense_period_end: z.string().optional().nullable(),
   bill_receipt_url: z.array(z.string().max(500)).optional(),
@@ -128,7 +148,7 @@ const claimSchemaZod = z.object({
   registered_by_role: z.string().max(50).optional().nullable()
 });
 
-router.post('/', requireRole('admin', 'support'), async (req, res) => {
+router.post('/', requirePermission('CREATE_STAFF_CLAIM'), async (req, res) => {
   try {
     const validatedData = claimSchemaZod.parse(req.body);
 
@@ -176,6 +196,7 @@ router.post('/', requireRole('admin', 'support'), async (req, res) => {
       hasAccountNotification: true
     }));
     caseEvents.emit('CASE_REGISTERED', savedClaim);
+    await writeAudit({ kind: 'claim', id: savedClaim._id, code: savedClaim.claim_id, action: 'CREATE', req, after: { expense_type: savedClaim.expense_type, expense_amount: savedClaim.expense_amount, payment_process_types: savedClaim.payment_process_types } });
     res.status(201).json(savedClaim);
   } catch (error) {
     console.error('Error saving claim:', error);
@@ -185,24 +206,38 @@ router.post('/', requireRole('admin', 'support'), async (req, res) => {
     res.status(500).json({ message: 'Failed to save claim' });
   }
 });
-router.delete('/:id', requireRole('admin', 'account'), async (req, res) => {
+// 物理削除は admin が「申請中」の請求にだけ使える。それ以外は取消（POST /:id/cancel）を使う
+router.delete('/:id', requirePermission('DELETE_RECORD'), async (req, res) => {
   try {
     const claimId = req.params.id;
-    const deletedClaim = await Claim.findOneAndDelete(buildClaimQuery(claimId));
-    if (!deletedClaim) {
+    const existing = await Claim.findOne(buildClaimQuery(claimId));
+    if (!existing) {
       return res.status(404).json({ message: 'Claim not found' });
     }
+    const hasItems = await ProcessingItem.exists({ 'source.kind': 'claim', 'source.id': String(existing._id) });
+    if (req.user.role !== 'admin' || isPostApproval(existing.status) || existing.status === CANCELLED || hasItems) {
+      return res.status(409).json({ message: '削除はできません。「取消」を使ってください（削除は管理者が申請中の請求にだけ使えます）' });
+    }
+    const deletedClaim = await Claim.findOneAndDelete(buildClaimQuery(claimId));
+    await writeAudit({ kind: 'claim', id: existing._id, code: existing.claim_id, action: 'DELETE', req, before: { status: existing.status, expense_type: existing.expense_type, expense_amount: existing.expense_amount } });
     res.json({ message: 'Claim deleted successfully', deletedClaim });
   } catch (error) {
     console.error('Error deleting claim:', error);
     res.status(500).json({ message: 'Server error deleting claim' });
   }
 });
-router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) => {
+router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
   try {
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
     if (!existing) {
       return res.status(404).json({ message: 'Claim not found' });
+    }
+    if (existing.status === CANCELLED) {
+      return res.status(409).json({ message: '取消済みの請求は編集できません' });
+    }
+    const editError = checkSupportEditable(req.user, existing);
+    if (editError) {
+      return res.status(editError.code).json({ message: editError.message });
     }
 
     if (req.user.role === 'support') {
@@ -249,6 +284,8 @@ router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) 
     if (!updatedClaim) {
       return res.status(404).json({ message: 'Claim not found' });
     }
+    await auditRecordEdit({ kind: 'claim', beforeDoc: existing.toObject(), afterDoc: updatedClaim.toObject(), changedKeys: Object.keys(validatedData), req, code: updatedClaim.claim_id });
+    await syncPlannedAmount(updatedClaim, 'claim', existing.expense_amount);
     res.json(updatedClaim);
   } catch (error) {
     console.error('Error updating claim:', error);
@@ -256,7 +293,7 @@ router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) 
   }
 });
 
-router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (req, res) => {
+router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const { status, statusMessage, newMessage, clearSupportUpdatedFields, hasSupportNotification, hasAccountNotification } = req.body;
     if (!status) {
@@ -280,7 +317,22 @@ router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (r
       }
     }
 
+    const permissionError = checkStatusPermission(req.user, existing, status);
+    if (permissionError) {
+      return res.status(permissionError.code).json({ message: permissionError.message });
+    }
+
+    // 差戻し・却下は理由必須。保留・取消は専用の操作で行う
+    const reason = cleanReason(statusMessage) || cleanReason(newMessage?.text);
+    const statusError = checkStatusChange(existing, status, reason);
+    if (statusError) {
+      return res.status(statusError.code).json({ message: statusError.message });
+    }
+
     let updateQuery = { $set: { status } };
+    if (status === 'RETURNED_FOR_CORRECTION') {
+      Object.assign(updateQuery.$set, { returnReason: reason, returnedBy: req.user.username || '', returnedAt: new Date() });
+    }
     if (statusMessage !== undefined) {
       updateQuery.$set.statusMessage = statusMessage;
     }
@@ -310,6 +362,12 @@ router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (r
       return res.status(404).json({ message: 'Claim not found' });
     }
     
+    // 承認したときに精算・回収の処理を作る
+    await processingAfterStatusChange(updatedClaim, 'claim', status, req);
+    if (existing.status !== updatedClaim.status) {
+      await writeAudit({ kind: 'claim', id: updatedClaim._id, code: updatedClaim.claim_id, action: STATUS_AUDIT_ACTION[status] || 'STATUS_CHANGE', req, before: { status: existing.status }, after: { status: updatedClaim.status }, comment: reason });
+    }
+
     caseEvents.emit('CASE_UPDATED', updatedClaim);
     
     res.json(updatedClaim);
@@ -319,7 +377,7 @@ router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (r
   }
 });
 
-router.post('/:id/messages', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) {
@@ -376,12 +434,15 @@ router.post('/:id/messages', verifyToken, requireRole('admin', 'account', 'suppo
   }
 });
 
-router.post('/:id/deduct-term', requireRole('admin', 'account'), async (req, res) => {
+router.post('/:id/deduct-term', requirePermission('UPDATE_PROCESSING'), async (req, res) => {
   try {
     const claimId = req.params.id;
     const existingClaim = await Claim.findOne(buildClaimQuery(claimId));
     if (!existingClaim) {
       return res.status(404).json({ message: 'Claim not found' });
+    }
+    if (existingClaim.status === CANCELLED || existingClaim.status === ON_HOLD) {
+      return res.status(409).json({ message: '取消・保留中の請求は天引きできません' });
     }
 
     // Increment paidTerms
@@ -404,6 +465,7 @@ router.post('/:id/deduct-term', requireRole('admin', 'account'), async (req, res
     }
 
     await existingClaim.save();
+    await afterLegacyProcessing(existingClaim, 'claim', req, 'COLLECTION', existingClaim.monthly_deduction);
     caseEvents.emit('CASE_UPDATED', existingClaim);
 
     res.status(200).json({ message: 'Term deducted successfully', claim: existingClaim });
@@ -414,7 +476,7 @@ router.post('/:id/deduct-term', requireRole('admin', 'account'), async (req, res
 });
 
 // Create a settlement for a claim
-router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => {
+router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, res) => {
   try {
     const claimId = req.params.id;
     const {
@@ -440,6 +502,9 @@ router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => 
     }
     if (existingClaim.status === 'Completed') {
       return res.status(409).json({ message: 'Claim is already settled and cannot be re-settled' });
+    }
+    if (existingClaim.status === CANCELLED || existingClaim.status === ON_HOLD) {
+      return res.status(409).json({ message: '取消・保留中の請求は精算できません' });
     }
 
     // Validate financial amounts are positive numbers
@@ -499,6 +564,7 @@ router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => 
     }
     
     await existingClaim.save();
+    await afterLegacyProcessing(existingClaim, 'claim', req, 'SETTLEMENT', financials.netPayable);
 
     res.status(201).json({ message: 'Settlement processed successfully', settlement });
   } catch (error) {
@@ -507,7 +573,7 @@ router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => 
   }
 });
 
-router.all('/:id/messages/read', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.all('/:id/messages/read', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
     if (!existing) return res.status(404).json({ message: 'Claim not found' });

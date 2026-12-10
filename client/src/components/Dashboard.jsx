@@ -6,6 +6,8 @@ import AccountDashboard from './account/AccountDashboard';
 import NewCase from './account/NewCase';
 import CaseList from './account/CaseList';
 import PaymentStatus from './account/PaymentStatus';
+import ProcessingList from './account/ProcessingList';
+import CaseLedger from './account/CaseLedger';
 import PaymentEntry from './account/PaymentEntry';
 import ExpenseSetup from './account/ExpenseSetup';
 import HRDashboard from './hr/HRDashboard';
@@ -85,6 +87,8 @@ export default function Dashboard({ setToken }) {
           {activeTab === 'Case List' && <CaseList setActiveTab={setActiveTab} />}
           {activeTab === 'Payment Entry' && <PaymentEntry />}
           {activeTab === 'Paid Status' && <PaymentStatus />}
+          {activeTab === 'Processing List' && <ProcessingList />}
+          {activeTab === 'Case Ledger' && <CaseLedger />}
           {activeTab === 'Staff Registration' && <StaffRegistration setActiveTab={setActiveTab} />}
           {activeTab === 'Staff List' && <StaffList setActiveTab={setActiveTab} />}
           {activeTab === 'Assign Work Place' && <AssignWorkPlace />}
@@ -100,7 +104,7 @@ export default function Dashboard({ setToken }) {
           {activeTab === 'Settings' && <Settings user={user} />}
           {activeTab === 'Expense SetUp' && <ExpenseSetup />}
           {activeTab === 'B2B部門' && <B2BDashboard />}
-          {activeTab !== 'Dashboard' && activeTab !== '経理部門' && activeTab !== '人事部門' && activeTab !== 'New Case' && activeTab !== 'Case List' && activeTab !== 'Payment Entry' && activeTab !== 'Paid Status' && activeTab !== 'Staff Registration' && activeTab !== 'Staff List' && activeTab !== 'Assign Work Place' && activeTab !== 'Visa Management' && activeTab !== 'Resignation' && activeTab !== 'サポート部門' && activeTab !== 'Staff Claim Request' && activeTab !== 'Claim List' && activeTab !== 'Admin New Registration' && activeTab !== 'Support User Registration' && activeTab !== 'サポート担当登録' && activeTab !== 'Support User Management' && activeTab !== 'サポート担当管理' && activeTab !== 'Admin User List' && activeTab !== 'Settings' && activeTab !== 'Expense SetUp' && activeTab !== 'B2B部門' && (
+          {activeTab !== 'Dashboard' && activeTab !== '経理部門' && activeTab !== '人事部門' && activeTab !== 'New Case' && activeTab !== 'Case List' && activeTab !== 'Payment Entry' && activeTab !== 'Paid Status' && activeTab !== 'Processing List' && activeTab !== 'Case Ledger' && activeTab !== 'Staff Registration' && activeTab !== 'Staff List' && activeTab !== 'Assign Work Place' && activeTab !== 'Visa Management' && activeTab !== 'Resignation' && activeTab !== 'サポート部門' && activeTab !== 'Staff Claim Request' && activeTab !== 'Claim List' && activeTab !== 'Admin New Registration' && activeTab !== 'Support User Registration' && activeTab !== 'サポート担当登録' && activeTab !== 'Support User Management' && activeTab !== 'サポート担当管理' && activeTab !== 'Admin User List' && activeTab !== 'Settings' && activeTab !== 'Expense SetUp' && activeTab !== 'B2B部門' && (
             <div className="flex items-center justify-center h-full text-gray-400">
               <p>{activeTab} のコンテンツはまだ実装されていません。</p>
             </div>

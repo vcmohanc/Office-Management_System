@@ -10,6 +10,7 @@ import { Search, ChevronDown, Calendar, Download, Building, Landmark, AlertCircl
 import toast from 'react-hot-toast';
 import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { toastConfirm } from '../../utils/toastConfirm.jsx';
+import { cancelRecord } from '../../utils/recordActions.js';
 import { isApprovedForPayment } from '../../utils/paymentUtils.js';
 import { sortExpenseTypes, isHostCompanyPairing, isFarmParty, PAYMENT_PROCESSING_OPTIONS } from '../../utils/expenseRules.js';
 
@@ -702,25 +703,11 @@ export default function PaymentStatus() {
     }
   };
 
+  // 物理削除ではなく取消（理由・取消者・日時を記録）。処理済みの分がある場合はサーバーが止める
   const handle削除Case = async (caseObj) => {
     const displayId = caseObj.displayId || `#CAS-${caseObj._id.substring(caseObj._id.length - 6).toUpperCase()}`;
-    const confirmed = await toastConfirm(`Are you sure you want to delete ${displayId}?`);
-    if (!confirmed) return;
-    try {
-      const endpoint = isClaimRecord(caseObj) ? `/api/claims/${caseObj._id}` : `/api/cases/${caseObj._id}`;
-      const response = await apiFetch(endpoint, {
-        method: 'DELETE',
-      });
-      if (response.ok) {
-        setCases(cases.filter(c => c._id !== caseObj._id));
-      } else {
-        const errorData = await response.json();
-        toast.error(`Error deleting: ${errorData.message}`);
-      }
-    } catch (error) {
-      console.error('Error deleting:', error);
-      toast.error('Network error while deleting');
-    }
+    const data = await cancelRecord({ ...caseObj, displayId, _isClaim: isClaimRecord(caseObj) });
+    if (data) setCases(prev => prev.filter(c => c._id !== caseObj._id));
   };
 
   useEffect(() => {
@@ -775,6 +762,8 @@ export default function PaymentStatus() {
       case 'completed': return '完了';
       case 'RETURNED_FOR_CORRECTION': return '修正依頼';
       case 'REJECTED': return '却下';
+      case 'ON_HOLD': return '保留';
+      case 'CANCELLED': return '取消';
       case '期限切れ':
       case 'Overdue': return '期限切れ';
       default: return status;
@@ -2359,7 +2348,7 @@ export default function PaymentStatus() {
                 <div className="flex items-center gap-3 pt-3 border-t border-gray-100">
                   <button onClick={() => setSelectedCase(c)} className="text-[#162D50] font-bold text-xs hover:underline">表示 Details</button>
                   <button onClick={() => handle削除Case(c)} className="text-red-500 font-bold text-xs hover:underline inline-flex items-center">
-                    <Trash2 className="w-3 h-3 mr-1" />削除
+                    <Trash2 className="w-3 h-3 mr-1" />取消
                   </button>
                 </div>
               </div>
@@ -2471,7 +2460,7 @@ export default function PaymentStatus() {
                       <button onClick={() => setSelectedCase(c)} className="text-[#162D50] font-bold hover:underline mr-4">表示 Details</button>
                       <button onClick={() => handle削除Case(c)} className="text-red-500 font-bold hover:underline inline-flex items-center">
                         <Trash2 className="w-4 h-4 mr-1" />
-                        削除
+                        取消
                       </button>
                     </td>
                   </tr>

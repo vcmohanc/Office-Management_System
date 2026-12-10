@@ -7,7 +7,7 @@ import autoTable from 'jspdf-autotable';
 import { fontBase64 } from '../../fonts/Kosugi-Regular.js';
 import { vegeiconBase64 } from '../../assets/vegeiconBase64.js';
 import toast from 'react-hot-toast';
-import { toastConfirm } from '../../utils/toastConfirm.jsx';
+import { cancelRecord } from '../../utils/recordActions.js';
 import { isApprovedForPayment } from '../../utils/paymentUtils.js';
 import { sortExpenseTypes } from '../../utils/expenseRules.js';
 
@@ -290,22 +290,14 @@ export default function PaymentEntry() {
     }
   };
 
+  // 物理削除ではなく取消（理由・取消者・日時を記録）。処理済みの分がある場合はサーバーが止める
   const handle削除Record = async (record) => {
-    const confirmed = await toastConfirm(`Are you sure you want to delete ${record.id}?`);
-    if (!confirmed) return;
-    try {
-      const endpoint = record.originalCase.isClaim || record.originalCase.claim_id ? `/api/claims/${record.rawId}` : `/api/cases/${record.rawId}`;
-      const response = await apiFetch(endpoint, { method: 'DELETE' });
-      if (response.ok) {
-        setCases(cases.filter(c => c._id !== record.rawId));
-        toast.success('Record deleted successfully');
-      } else {
-        const err = await response.json();
-        toast.error(`Error: ${err.message}`);
-      }
-    } catch (e) {
-      toast.error('Network error during deletion');
-    }
+    const data = await cancelRecord({
+      _id: record.rawId,
+      _isClaim: Boolean(record.originalCase.isClaim || record.originalCase.claim_id),
+      displayId: record.id
+    });
+    if (data) setCases(prev => prev.filter(c => c._id !== record.rawId));
   };
 
   const handleDownloadPDF = async (record, action = 'download') => {
@@ -1232,7 +1224,7 @@ const getEntityIcon = (name) => {
                             </button>
                             <button 
                               onClick={() => handle削除Record(record)}
-                              title="レコードを削除"
+                              title="取消（理由を入力）"
                               className="p-1.5 text-red-600 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
                             >
                               <Trash2 className="w-4 h-4" />

@@ -24,7 +24,7 @@ router.get('/', verifyToken, requireRole('admin', 'hr'), async (req, res) => {
     const recentResignations = 2; // Mock as no resignation tracking currently
     
     // Account Stats
-    const cases = await Case.find();
+    const cases = await Case.find({ status: { $ne: 'CANCELLED' } });
     const openCases = cases.filter(c => c.status !== 'Completed').length;
     const pendingSettlements = cases.filter(c => c.status === 'Pending' || c.status === 'APPROVED_FOR_PAYMENT').length;
     
@@ -37,7 +37,7 @@ router.get('/', verifyToken, requireRole('admin', 'hr'), async (req, res) => {
     const todaysRevenue = todaysPayments.reduce((sum, p) => sum + (p.paidAmount || 0), 0);
     
     // Support Stats
-    const claims = await Claim.find();
+    const claims = await Claim.find({ status: { $ne: 'CANCELLED' } });
     const openClaims = claims.filter(c => c.status !== 'Completed' && c.status !== 'Paid').length;
     const criticalIssues = claims.filter(c => c.status === 'Needs Edit' || c.status === 'Returned').length;
     
@@ -73,8 +73,8 @@ router.get('/', verifyToken, requireRole('admin', 'hr'), async (req, res) => {
 router.get('/account', verifyToken, requireRole('admin', 'account'), async (req, res) => {
   try {
     const [rawCases, rawClaims, allSettlements, allPayments] = await Promise.all([
-      Case.find().lean(),
-      Claim.find().lean(),
+      Case.find({ status: { $ne: 'CANCELLED' } }).lean(), // 取消は集計に入れない
+      Claim.find({ status: { $ne: 'CANCELLED' } }).lean(),
       Settlement.find().lean(),
       SettlementPayment.find().lean()
     ]);

@@ -22,6 +22,8 @@ export default function Header({ activeTab, user, setActiveTab, setMobileMenuOpe
     'Case List': '案件一覧',
     'Payment Entry': '支払済請求書一覧',
     'Paid Status': '支払台帳',
+    'Case Ledger': '立替一覧',
+    'Processing List': '処理一覧',
     'Staff Registration': 'スタッフ登録',
     'Staff List': 'スタッフ一覧',
     'Assign Work Place': '配属先',

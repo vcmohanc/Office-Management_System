@@ -3,14 +3,19 @@ import { Search, ChevronDown, Calendar, FileText, AlertTriangle, Image, Edit, X,
 import { fileUrl } from '../../utils/fileUrl.js';
 import { apiFetch } from '../../utils/apiFetch.js';
 import toast from 'react-hot-toast';
-import { toastConfirm } from '../../utils/toastConfirm.jsx';
+import { targetCategoryLabel } from '../../utils/caseParties.js';
+import { cancelRecord, holdRecord, resumeRecord, effectiveStatus, CANCELLED, ON_HOLD } from '../../utils/recordActions.js';
+import LifecycleNotice from '../common/LifecycleNotice.jsx';
+import RecordProcessingPanel from '../common/RecordProcessingPanel.jsx';
+import { canDo } from '../../utils/permissions.js';
 import { 
   toJP, 
   normalizeOptionValue, 
   sortExpenseTypes, 
   isHostCompanyPairing, 
   isFarmParty,
-  getAvailableCollectionMethods 
+  getAvailableCollectionMethods,
+  TYPE_DETAIL_LABELS
 } from '../../utils/expenseRules.js';
 
 const getCaseTargetTab = (c) => {
@@ -112,8 +117,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     // Periodic dynamic polling sync (every 15s) to guarantee freshness across all sessions
     const syncInterval = setInterval(() => {
       Promise.all([
-        apiFetch('/api/cases').then(res => res.json()).catch(() => null),
-        apiFetch('/api/claims').then(res => res.json()).catch(() => null)
+        apiFetch('/api/cases?includeCancelled=true').then(res => res.json()).catch(() => null),
+        apiFetch('/api/claims?includeCancelled=true').then(res => res.json()).catch(() => null)
       ]).then(([cData, clData]) => {
         if (Array.isArray(cData)) setCases(cData);
         if (Array.isArray(clData)) setClaims(clData);
@@ -139,6 +144,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
   });
 
   const [statusFilter, setStatusFilter] = useState('すべてのステータス');
+  const [showCancelled, setShowCancelled] = useState(false); // 取消も表示
+  const [processingRefreshKey, setProcessingRefreshKey] = useState(0);
   const [expenseTypeFilter, setExpenseTypeFilter] = useState('すべての種類');
   const [processFilter, setProcessFilter] = useState('すべての処理区分');
   const [expenseTypeOptions, setExpenseTypeOptions] = useState([]);
@@ -164,7 +171,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     if (!text || !selectedCase || isSendingMsg) return;
     setIsSendingMsg(true);
     setChatInput('');
-    const isClaim = Boolean(selectedCase._isClaim || selectedCase.claim_id || selectedCase.claimId || (selectedCase.type === 'Staff Case'));
+    // 一覧で付けた _isClaim があればそれを使う（案件の種類が 'Staff Case' でも請求とは限らない）
+    const isClaim = typeof selectedCase._isClaim === 'boolean' ? selectedCase._isClaim : Boolean(selectedCase.claim_id || selectedCase.claimId || (selectedCase.type === 'Staff Case'));
     const caseId = selectedCase._id || selectedCase.id || selectedCase.claim_id || selectedCase.case_id;
     const endpoint = isClaim
       ? `/api/claims/${caseId}/messages`
@@ -223,17 +231,22 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     setIsEditing(false);
     setChatInput('');
 
-    const isClaim = Boolean(caseObj._isClaim || caseObj.claim_id || caseObj.claimId || (caseObj.type === 'Staff Case'));
+    // 一覧で付けた _isClaim があればそれを使う（案件の種類が 'Staff Case' でも請求とは限らない）
+    const isClaim = typeof caseObj._isClaim === 'boolean' ? caseObj._isClaim : Boolean(caseObj.claim_id || caseObj.claimId || (caseObj.type === 'Staff Case'));
     const caseId = caseObj._id || caseObj.id || caseObj.claim_id || caseObj.case_id;
     const endpoint = isClaim ? `/api/claims/${caseId}` : `/api/cases/${caseId}`;
 
     // Always fetch fresh details so messages are never hidden or lost in any situation
+    // 見つかったほうのAPIで案件か請求かを決め直す（推測が外れて別のAPIで見つかった場合も正しく扱う）
+    let foundAsClaim = isClaim;
     apiFetch(endpoint)
       .then(async res => {
         if (!res.ok && res.status === 404) {
           const altEndpoint = isClaim ? `/api/cases/${caseId}` : `/api/claims/${caseId}`;
           const altRes = await apiFetch(altEndpoint);
-          return altRes.ok ? altRes.json() : null;
+          if (!altRes.ok) return null;
+          foundAsClaim = !isClaim;
+          return altRes.json();
         }
         return res.ok ? res.json() : null;
       })
@@ -241,12 +254,12 @@ export default function CaseList({ setActiveTab: onNavigate }) {
         if (freshData && Array.isArray(freshData.messages)) {
           setSelectedCase(prev => {
             if (prev && (prev._id === caseId || prev.claim_id === caseId || prev.case_id === caseId)) {
-              return { ...prev, ...freshData, _isClaim: isClaim, messages: freshData.messages };
+              return { ...prev, ...freshData, _isClaim: foundAsClaim, messages: freshData.messages };
             }
             return prev;
           });
-          const updater = isClaim ? setClaims : setCases;
-          updater(prev => prev.map(item => (item._id === caseId || item.claim_id === caseId || item.case_id === caseId) ? { ...item, ...freshData, _isClaim: isClaim, messages: freshData.messages } : item));
+          const updater = foundAsClaim ? setClaims : setCases;
+          updater(prev => prev.map(item => (item._id === caseId || item.claim_id === caseId || item.case_id === caseId) ? { ...item, ...freshData, _isClaim: foundAsClaim, messages: freshData.messages } : item));
         }
       })
       .catch(err => console.error('Error fetching fresh case details:', err));
@@ -556,11 +569,50 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           hasAccountNotification: user.role === 'support'
         })
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(data?.message || 'ステータスの更新に失敗しました');
+        await reloadRecords();
+        return null;
+      }
+      if (data) applyServerRecord(data, isClaim);
       return res;
     } catch (err) {
       console.error('Failed to update status', err);
       toast.error('ステータスの更新に失敗しました');
+      await reloadRecords();
+      return null;
     }
+  };
+
+  // サーバーから返ってきた最新の値を一覧と詳細に反映する
+  const applyServerRecord = (data, isClaim) => {
+    const merge = (c) => (c._id === data._id ? { ...c, ...data } : c);
+    if (isClaim) setClaims(prev => prev.map(merge));
+    else setCases(prev => prev.map(merge));
+    setSelectedCase(prev => (prev && prev._id === data._id ? { ...prev, ...data } : prev));
+    setProcessingRefreshKey(k => k + 1);
+  };
+
+  const reloadRecords = async () => {
+    const [cData, clData] = await Promise.all([
+      apiFetch('/api/cases?includeCancelled=true').then(res => res.json()).catch(() => null),
+      apiFetch('/api/claims?includeCancelled=true').then(res => res.json()).catch(() => null)
+    ]);
+    if (Array.isArray(cData)) setCases(cData);
+    if (Array.isArray(clData)) setClaims(clData);
+    setSelectedCase(prev => {
+      if (!prev) return prev;
+      const fresh = (prev._isClaim ? clData : cData)?.find?.(x => x._id === prev._id);
+      return fresh ? { ...prev, ...fresh } : prev;
+    });
+  };
+
+  // 取消・保留・保留解除（理由はダイアログで入力）
+  const runLifecycleAction = async (e, record, action) => {
+    e?.stopPropagation?.();
+    const data = await action(record);
+    if (data) applyServerRecord(data, Boolean(record._isClaim));
   };
 
   const openActionModal = (type) => {
@@ -568,39 +620,10 @@ export default function CaseList({ setActiveTab: onNavigate }) {
   };
 
   const submitActionModal = () => {
-    if (!actionModal) return;
+    if (!actionModal || !actionModal.comment.trim()) return;
     handleUpdateStatus(actionModal.type, actionModal.comment);
     setActionModal(null);
   };
-
-  const handleDelete = async (e, record) => {
-    e.stopPropagation();
-    const confirmed = await toastConfirm(`Are you sure you want to delete ${record.displayId}?`);
-    if (!confirmed) return;
-
-    const isClaim = record._isClaim;
-    const endpoint = isClaim ? `/api/claims/${record._id}` : `/api/cases/${record._id}`;
-
-    try {
-      const response = await apiFetch(`${endpoint}`, { method: 'DELETE' });
-      
-      if (response.ok) {
-        if (isClaim) {
-          setClaims(prev => prev.filter(c => c._id !== record._id));
-        } else {
-          setCases(prev => prev.filter(c => c._id !== record._id));
-        }
-        if (selectedCase?._id === record._id) {
-          setSelectedCase(null);
-        }
-      } else {
-        console.error('Failed to delete record');
-      }
-    } catch (error) {
-      console.error('Error deleting record', error);
-    }
-  };
-
 
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -695,7 +718,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       _isClaim: false,
       type: isHost ? 'Host Company Case' : (c.case_type || 'Office Case'),
       displayId: c.case_id || c.caseId || `#CAS-${(c._id || '').slice(-6).toUpperCase()}`,
-      displayDate: new Date(c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('en-US'),
+      displayDate: new Date(c.occurrence_date || c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('en-US'),
       displayName: c.staffName || c.staff_name || 'N/A',
       displayTotal: c.finalTotal || c.totalExpense || c.total_expense || c.final_total_amount || 0,
       currencySymbol: c.currency === 'JPY' ? '¥' : '$',
@@ -715,7 +738,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       _isClaim: true,
       type: isHost ? 'Host Company Case' : 'Staff Case',
       displayId: c.claim_id || c.claimId || `#CLM-${(c._id || '').slice(-6).toUpperCase()}`,
-      displayDate: new Date(c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('en-US'),
+      displayDate: new Date(c.occurrence_date || c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('en-US'),
       displayName: c.fullName || c.full_name || 'N/A',
       displayTotal: c.expenseAmount || c.expense_amount || c.totalExpense金額 || c.total_expense_amount || 0,
       currencySymbol: c.currency === 'JPY' ? '¥' : '$',
@@ -731,17 +754,22 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     if (['REJECTED', '拒否'].includes(status)) return '拒否';
     if (['RETURNED_FOR_CORRECTION', '保留中 Correction'].includes(status)) return '修正依頼';
     if (['RESUBMITTED', '再提出済み'].includes(status)) return '再提出済み';
+    if (status === ON_HOLD) return '保留';
+    if (status === CANCELLED) return '取消';
     return status;
   };
 
   const allRecords = [...mappedCases, ...mappedClaims]
     .filter(c => {
       if (c.status && c.status.includes('完了')) return false;
+      if (c.status === CANCELLED && !showCancelled) return false;
       if (user.role === 'support') {
         const reg = c.registered_by || c.registeredBy;
         return reg === user.username;
       }
-      return !['APPROVED_FOR_PAYMENT', 'Approve for Payment', '支払承認', '承認済 for Payment', 'Payment 保留中', '処理中', 'Processing', 'processing', 'Completed', 'completed'].includes(c.status);
+      // 保留中は保留前のステータスで判定（承認後の保留は支払画面に出る）
+      const statusForList = c.status === CANCELLED ? (c.statusBeforeCancel || 'Pending') : effectiveStatus(c);
+      return !['APPROVED_FOR_PAYMENT', 'Approve for Payment', '支払承認', '承認済 for Payment', 'Payment 保留中', '処理中', 'Processing', 'processing', 'Completed', 'completed'].includes(statusForList);
     })
     .map(c => ({ ...c, displayStatus: getDisplayStatus(c.status) }));
 
@@ -812,8 +840,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
   useEffect(() => {
     setLoading(true);
     Promise.all([
-      apiFetch('/api/cases').then(res => res.json()).catch(() => []),
-      apiFetch('/api/claims').then(res => res.json()).catch(() => []),
+      apiFetch('/api/cases?includeCancelled=true').then(res => res.json()).catch(() => []),
+      apiFetch('/api/claims?includeCancelled=true').then(res => res.json()).catch(() => []),
       apiFetch('/api/options').then(res => res.json()).catch(() => [])
     ]).then(([casesData, claimsData, optionsData]) => {
       setCases(casesData);
@@ -835,7 +863,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             _isClaim: savedIsClaim,
             type: isHost ? 'Host Company Case' : (savedIsClaim ? 'Staff Case' : (found.case_type || 'Office Case')),
             displayId: savedIsClaim ? (found.claim_id || found.claimId || `#CLM-${(found._id || '').slice(-6).toUpperCase()}`) : (found.case_id || found.caseId || `#CAS-${(found._id || '').slice(-6).toUpperCase()}`),
-            displayDate: new Date(found.expensePeriodStart || found.expense_period_start || found.createdAt).toLocaleDateString('en-US'),
+            displayDate: new Date(found.occurrence_date || found.expensePeriodStart || found.expense_period_start || found.createdAt).toLocaleDateString('en-US'),
             displayName: savedIsClaim ? (found.fullName || found.full_name || 'N/A') : (found.staffName || found.staff_name || 'N/A'),
             displayTotal: savedIsClaim ? (found.expenseAmount || found.expense_amount || found.totalExpense金額 || found.total_expense_amount || 0) : (found.finalTotal || found.totalExpense || found.total_expense || found.final_total_amount || 0),
             currencySymbol: found.currency === 'JPY' ? '¥' : '$',
@@ -895,7 +923,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           <div className="relative">
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
               <option value="すべてのステータス">すべてのステータス</option>
-              {['新た', '拒否', '修正依頼', '再提出済み'].map(status => (
+              {['新た', '拒否', '修正依頼', '再提出済み', '保留', ...(showCancelled ? ['取消'] : [])].map(status => (
                 <option key={status} value={status}>{status}</option>
               ))}
             </select>
@@ -941,6 +969,10 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             クリア
           </button>
         )}
+        <label className="flex items-center gap-2 text-sm text-gray-600 whitespace-nowrap h-[38px] cursor-pointer select-none">
+          <input type="checkbox" checked={showCancelled} onChange={e => setShowCancelled(e.target.checked)} className="w-4 h-4" />
+          取消も表示
+        </label>
       </div>
 
       {/* Data Table — Mobile cards */}
@@ -990,9 +1022,9 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                     </span>
                   )}
                 </div>
-                {user.role !== 'support' && (
-                  <button onClick={(e) => handleDelete(e, c)} className="text-red-500 font-bold hover:underline text-sm">
-                    Delete
+                {c.status !== CANCELLED && canDo('CANCEL_RECORD') && (
+                  <button onClick={(e) => runLifecycleAction(e, c, cancelRecord)} className="text-red-500 font-bold hover:underline text-sm">
+                    取消
                   </button>
                 )}
               </div>
@@ -1007,7 +1039,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           <thead>
             <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-600">
               <th className="py-3 px-6">案件ID</th>
-              <th className="py-3 px-6">日付</th>
+              <th className="py-3 px-6">発生日</th>
               <th className="py-3 px-6">スタッフ名</th>
               <th className="py-3 px-6">経費の種類</th>
               <th className="py-3 px-6">合計金額</th>
@@ -1091,12 +1123,12 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                           </span>
                         )}
                       </div>
-                      {user.role !== 'support' && (
+                      {c.status !== CANCELLED && canDo('CANCEL_RECORD') && (
                         <button
-                          onClick={(e) => handleDelete(e, c)}
+                          onClick={(e) => runLifecycleAction(e, c, cancelRecord)}
                           className="text-red-500 font-bold hover:underline"
                         >
-                          Delete
+                          取消
                         </button>
                       )}
                     </div>
@@ -1126,7 +1158,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                     再提出
                   </button>
                 </>
-              ) : (
+              ) : (selectedCase.status === CANCELLED || !canDo('EDIT_RECORD')) ? null : (
                 <button onClick={handleEditClick} className="flex items-center text-[#162D50] font-bold text-sm px-4 py-2 border border-[#162D50] rounded-md hover:bg-gray-50 transition-colors">
                   <Edit className="w-4 h-4 mr-2" />
                   Edit
@@ -1142,6 +1174,11 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             </div>
           </div>
           
+          {[CANCELLED, ON_HOLD, 'RETURNED_FOR_CORRECTION'].includes(selectedCase.status) && (
+            <div className="px-6 pt-5 bg-white">
+              <LifecycleNotice record={selectedCase} />
+            </div>
+          )}
           <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-8 bg-white">
             {/* CASE INFORMATION */}
             <div>
@@ -1156,9 +1193,55 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   <span className="font-bold text-gray-800">{selectedCase.displayName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">日付</span>
+                  <span className="text-gray-500">発生日</span>
                   <span className="font-bold text-gray-800">{selectedCase.displayDate}</span>
                 </div>
+                {selectedCase.payer_name && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500 shrink-0">立替者</span>
+                    <span className="font-bold text-gray-800 text-right">{selectedCase.payer_name}</span>
+                  </div>
+                )}
+                {(selectedCase.target_category || selectedCase.target_name) && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500 shrink-0">対象</span>
+                    <span className="font-bold text-gray-800 text-right">
+                      {targetCategoryLabel(selectedCase.target_category)}{selectedCase.target_name ? `：${selectedCase.target_name}` : ''}
+                    </span>
+                  </div>
+                )}
+                {(selectedCase.bearing_party || selectedCase.bearingParty) && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500 shrink-0">費用負担先</span>
+                    <span className="font-bold text-gray-800 text-right">{toJP(selectedCase.bearing_party || selectedCase.bearingParty)}</span>
+                  </div>
+                )}
+                {selectedCase.type_details && Object.keys(selectedCase.type_details).length > 0 && (
+                  Object.entries(selectedCase.type_details).map(([key, value]) => (
+                    <div key={key} className="flex justify-between gap-4">
+                      <span className="text-gray-500 shrink-0">{TYPE_DETAIL_LABELS[key] || key}</span>
+                      <span className="font-medium text-gray-800 text-right">{String(value)}</span>
+                    </div>
+                  ))
+                )}
+                {Array.isArray(selectedCase.additional_fields) && selectedCase.additional_fields.filter(f => String(f.value ?? '') !== '').map((f) => (
+                  <div key={f.name} className="flex justify-between gap-4">
+                    <span className="text-gray-500 shrink-0">{f.name}</span>
+                    <span className="font-medium text-gray-800 text-right">{String(f.value)}</span>
+                  </div>
+                ))}
+                {selectedCase.installment_requested && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500 shrink-0">分割希望</span>
+                    <span className="font-medium text-gray-800 text-right whitespace-pre-wrap">あり{selectedCase.installment_memo ? `（${selectedCase.installment_memo}）` : ''}</span>
+                  </div>
+                )}
+                {Array.isArray(selectedCase.attachments) && selectedCase.attachments.length > 0 && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500 shrink-0">添付の種類</span>
+                    <span className="font-medium text-gray-800 text-right">{selectedCase.attachments.map(a => a.docType).join('、')}</span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center">
                   <span className="text-gray-500">経費の種類</span>
                   {isEditing ? (
@@ -1217,10 +1300,10 @@ export default function CaseList({ setActiveTab: onNavigate }) {
 
             {/* SETTLEMENT BREAKDOWN */}
             <div>
-              <h4 className="text-xs font-bold text-gray-500 mb-4 tracking-wider">決済の内訳</h4>
+              <h4 className="text-xs font-bold text-gray-500 mb-4 tracking-wider">精算・回収の方法</h4>
               <div className="bg-[#E9ECEF] rounded-md p-4 text-sm">
                 <div className="flex justify-between mb-2">
-                  <span className="text-gray-600">前払者への決済</span>
+                  <span className="text-gray-600">立替者への精算</span>
                   <span className="font-bold text-gray-800">{selectedCase.currencySymbol}{selectedCase.displayTotal.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between mb-4 pb-4 border-b border-gray-300 items-center">
@@ -1239,7 +1322,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   )}
                 </div>
                 <div>
-                  <div className="text-gray-500 mb-1">Recovery Method:</div>
+                  <div className="text-gray-500 mb-1">負担先からの回収方法</div>
                   {isEditing ? (
                     (() => {
                       const paymentType = selectedCase.payment_process_types || selectedCase.payment_process_type || selectedCase.advancerName || '';
@@ -1478,18 +1561,39 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                 })()}
               </div>
             </div>
+
+            {/* 精算・回収の処理と操作履歴（要件定義 1-17・1-21） */}
+            <div className="md:col-span-3 border-t border-gray-200">
+              <RecordProcessingPanel record={selectedCase} isClaim={Boolean(selectedCase._isClaim)} refreshKey={processingRefreshKey} />
+            </div>
           </div>
 
           {/* アクション Buttons */}
           <div className="p-4 border-t border-gray-200 flex flex-wrap justify-end items-center gap-3 bg-gray-50 rounded-b-md">
-            {user.role !== 'support' && (
+            {canDo('HOLD_RECORD') && selectedCase.status === ON_HOLD && (
+              <button
+                onClick={(e) => runLifecycleAction(e, selectedCase, resumeRecord)}
+                className="bg-amber-500 text-white px-6 py-2 rounded-md font-bold hover:bg-amber-600 shadow-sm"
+              >
+                保留を解除
+              </button>
+            )}
+            {canDo('HOLD_RECORD') && ![ON_HOLD, CANCELLED].includes(selectedCase.status) && (
+              <button
+                onClick={(e) => runLifecycleAction(e, selectedCase, holdRecord)}
+                className="text-amber-600 font-medium px-4 hover:underline"
+              >
+                保留
+              </button>
+            )}
+            {canDo('REVIEW_RECORD') && ![ON_HOLD, CANCELLED].includes(selectedCase.status) && (
               <>
                 {(selectedCase.status === '拒否' || selectedCase.status === 'REJECTED' || selectedCase.status === '保留中 Correction' || selectedCase.status === 'RETURNED_FOR_CORRECTION') && (
                   <button 
-                    onClick={() => handleUpdateStatus('保留中')}
+                    onClick={() => handleUpdateStatus('Pending')}
                     className="text-blue-600 font-medium px-4 hover:underline mr-auto"
                   >
-                    保留中に戻す
+                    申請中に戻す
                   </button>
                 )}
                 <button
@@ -1510,7 +1614,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                     try {
                       sessionStorage.setItem('activePaymentTab', targetTab);
                     } catch (_) {}
-                    await handleUpdateStatus('APPROVED_FOR_PAYMENT');
+                    const approved = await handleUpdateStatus('APPROVED_FOR_PAYMENT');
+                    if (!approved) return;
                     toast.success('支払承認を完了しました');
                     if (typeof onNavigate === 'function') {
                       onNavigate('Paid Status');
@@ -1535,8 +1640,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             </h3>
             <p className="text-sm text-gray-500 mb-4">
               {actionModal.type === 'REJECTED'
-                ? `案件 ${selectedCase?.displayId} を拒否します。理由をご入力ください（任意）。`
-                : `案件 ${selectedCase?.displayId} に修正を依頼します。コメントをご入力ください（任意）。`}
+                ? `案件 ${selectedCase?.displayId} を拒否します。理由を入力してください（必須）。`
+                : `案件 ${selectedCase?.displayId} を差し戻します。差戻しの理由を入力してください（必須）。申請者の画面に表示されます。`}
             </p>
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
               コメント / 理由
@@ -1559,7 +1664,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               <button
                 type="button"
                 onClick={submitActionModal}
-                className={`px-5 py-2 text-sm font-bold text-white rounded-md ${actionModal.type === 'REJECTED' ? 'bg-red-500 hover:bg-red-600' : 'bg-orange-500 hover:bg-orange-600'}`}
+                disabled={!actionModal.comment.trim()}
+                className={`px-5 py-2 text-sm font-bold text-white rounded-md disabled:opacity-40 disabled:cursor-not-allowed ${actionModal.type === 'REJECTED' ? 'bg-red-500 hover:bg-red-600' : 'bg-orange-500 hover:bg-orange-600'}`}
               >
                 {actionModal.type === 'REJECTED' ? '拒否する' : '修正依頼を送る'}
               </button>

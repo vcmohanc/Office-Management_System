@@ -1,10 +1,10 @@
 import express from 'express';
 import Settlement from '../models/Settlement.js';
-import { requireRole } from '../middleware/auth.js';
+import { requirePermission } from '../utils/permissions.js';
 
 const router = express.Router();
 
-router.get('/case/:caseId', requireRole('admin', 'account'), async (req, res) => {
+router.get('/case/:caseId', requirePermission('VIEW_PROCESSING'), async (req, res) => {
   try {
     const settlements = await Settlement.find({ caseId: req.params.caseId }).sort({ createdAt: -1 });
     res.json(settlements);

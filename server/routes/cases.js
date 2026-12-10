@@ -3,7 +3,8 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import Case from '../models/Case.js';
 import Settlement from '../models/Settlement.js';
-import { verifyToken, requireRole } from '../middleware/auth.js';
+import { verifyToken } from '../middleware/auth.js';
+import { requirePermission } from '../utils/permissions.js';
 import { applyLimitToRegistration } from '../utils/amountHelper.js';
 import { expenseRules, isHostCompanyPairing, isValidCollectionMethodForPairing } from '../utils/expenseRules.js';
 import { caseEvents } from '../events.js';
@@ -13,6 +14,10 @@ import User from '../models/User.js';
 import { saveWithSequentialId } from '../utils/sequentialId.js';
 import { resolveProcessType, PROCESS_TYPE_ERROR_MESSAGE } from '../utils/processType.js';
 import { checkExpenseTypeRules } from '../utils/expenseTypeRules.js';
+import { writeAudit, auditRecordEdit } from '../utils/audit.js';
+import { registerLifecycleRoutes, checkStatusChange, checkStatusPermission, checkSupportEditable, cleanReason, STATUS_AUDIT_ACTION } from '../utils/recordLifecycle.js';
+import ProcessingItem from '../models/ProcessingItem.js';
+import { isPostApproval, processingAfterStatusChange, afterLegacyProcessing, syncPlannedAmount, CANCELLED, ON_HOLD } from '../utils/processing.js';
 
 const router = express.Router();
 
@@ -29,11 +34,13 @@ export const buildCaseQuery = (id) => {
   return { case_id: id };
 };
 
-router.get('/:caseId/ledger', requireRole('admin', 'account'), ledgerController.getLedger);
-router.put('/:caseId/terms/:termNo/pay', requireRole('admin', 'account'), ledgerController.payTerm);
-router.put('/:caseId/terms/:termNo/amount', requireRole('admin', 'account'), ledgerController.updateTermAmount);
-router.get('/:caseId/payments', requireRole('admin', 'account'), ledgerController.getPayments);
-router.put('/:caseId/pay-remaining', requireRole('admin', 'account'), ledgerController.payRemainingBalance);
+registerLifecycleRoutes(router, { Model: Case, buildQuery: buildCaseQuery, kind: 'case', codeField: 'case_id', label: '案件' });
+
+router.get('/:caseId/ledger', requirePermission('VIEW_PROCESSING'), ledgerController.getLedger);
+router.put('/:caseId/terms/:termNo/pay', requirePermission('UPDATE_PROCESSING'), ledgerController.payTerm);
+router.put('/:caseId/terms/:termNo/amount', requirePermission('UPDATE_PROCESSING'), ledgerController.updateTermAmount);
+router.get('/:caseId/payments', requirePermission('VIEW_PROCESSING'), ledgerController.getPayments);
+router.put('/:caseId/pay-remaining', requirePermission('UPDATE_PROCESSING'), ledgerController.payRemainingBalance);
 
 const caseSchemaZod = z.object({
   case_type: z.string().min(1).max(100),
@@ -59,6 +66,13 @@ const caseSchemaZod = z.object({
     type: z.string().max(20).optional(),
     value: z.union([z.string().max(1000), z.number()]).optional().nullable()
   })).max(30).optional(),
+  payer_name: z.string().max(200).optional().or(z.literal('')),
+  target_category: z.enum(['staff', 'farm', 'other']).optional().or(z.literal('')),
+  target_name: z.string().max(200).optional().or(z.literal('')),
+  installment_requested: z.boolean().optional(),
+  installment_memo: z.string().max(2000).optional().or(z.literal('')),
+  attachments: z.array(z.object({ file: z.string().max(500), docType: z.string().max(50) })).max(50).optional(),
+  type_details: z.record(z.string().max(50), z.union([z.string().max(1000), z.number()])).optional(),
   occurrence_date: z.coerce.date().optional().nullable().or(z.literal('')),
   expense_period_start: z.coerce.date(),
   expense_period_end: z.coerce.date(),
@@ -98,7 +112,7 @@ const caseSchemaZod = z.object({
   registered_by_role: z.string().max(50).optional().nullable()
 });
 
-router.get('/', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.get('/', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     let query = {};
     if (req.user.role === 'support') {
@@ -114,6 +128,11 @@ router.get('/', verifyToken, requireRole('admin', 'account', 'support'), async (
       query.isHostCompanyCase = req.query.isHostCompanyCase === 'true';
     }
 
+    // 取消は初期表示では隠す（?includeCancelled=true で表示）
+    if (req.query.includeCancelled !== 'true') {
+      query.status = { $ne: CANCELLED };
+    }
+
     const cases = await Case.find(query).sort({ createdAt: -1 });
     res.json(cases);
   } catch (error) {
@@ -122,7 +141,7 @@ router.get('/', verifyToken, requireRole('admin', 'account', 'support'), async (
   }
 });
 
-router.get('/:id', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.get('/:id', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const caseItem = await Case.findOne(buildCaseQuery(req.params.id));
     if (!caseItem) return res.status(404).json({ message: 'Case not found' });
@@ -144,7 +163,7 @@ router.get('/:id', verifyToken, requireRole('admin', 'account', 'support'), asyn
     res.status(500).json({ message: 'Error fetching case' });
   }
 });
-router.post('/', requireRole('admin', 'account', 'support'), async (req, res) => {
+router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
   try {
     // Validate request
     const validatedData = caseSchemaZod.parse(req.body);
@@ -199,6 +218,7 @@ router.post('/', requireRole('admin', 'account', 'support'), async (req, res) =>
     await generateLedgerForCase(newCase);
     
     caseEvents.emit('CASE_REGISTERED', newCase);
+    await writeAudit({ kind: 'case', id: newCase._id, code: newCase.case_id, action: 'CREATE', req, after: { expense_type: newCase.expense_type, expense_amount: newCase.expense_amount, payment_process_type: newCase.payment_process_type } });
     
     res.status(201).json(newCase);
   } catch (error) {
@@ -209,11 +229,18 @@ router.post('/', requireRole('admin', 'account', 'support'), async (req, res) =>
     res.status(400).json({ message: 'Error creating case' });
   }
 });
-router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) => {
+router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
   try {
     const existing = await Case.findOne(buildCaseQuery(req.params.id));
     if (!existing) {
       return res.status(404).json({ message: 'Case not found' });
+    }
+    if (existing.status === CANCELLED) {
+      return res.status(409).json({ message: '取消済みの案件は編集できません' });
+    }
+    const editError = checkSupportEditable(req.user, existing);
+    if (editError) {
+      return res.status(editError.code).json({ message: editError.message });
     }
 
     if (req.user.role === 'support') {
@@ -262,6 +289,8 @@ router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) 
     if (!updatedCase) {
       return res.status(404).json({ message: 'Case not found' });
     }
+    await auditRecordEdit({ kind: 'case', beforeDoc: existing.toObject(), afterDoc: updatedCase.toObject(), changedKeys: Object.keys(validatedData), req, code: updatedCase.case_id });
+    await syncPlannedAmount(updatedCase, 'case', existing.expense_amount);
     res.json(updatedCase);
   } catch (error) {
     console.error('Error updating case:', error);
@@ -269,7 +298,7 @@ router.put('/:id', requireRole('admin', 'account', 'support'), async (req, res) 
   }
 });
 
-router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (req, res) => {
+router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const { status, statusMessage, newMessage, clearSupportUpdatedFields, hasSupportNotification, hasAccountNotification } = req.body;
     if (!status) {
@@ -293,7 +322,22 @@ router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (r
       }
     }
 
+    const permissionError = checkStatusPermission(req.user, existing, status);
+    if (permissionError) {
+      return res.status(permissionError.code).json({ message: permissionError.message });
+    }
+
+    // 差戻し・却下は理由必須。保留・取消は専用の操作で行う
+    const reason = cleanReason(statusMessage) || cleanReason(newMessage?.text);
+    const statusError = checkStatusChange(existing, status, reason);
+    if (statusError) {
+      return res.status(statusError.code).json({ message: statusError.message });
+    }
+
     let updateQuery = { $set: { status } };
+    if (status === 'RETURNED_FOR_CORRECTION') {
+      Object.assign(updateQuery.$set, { returnReason: reason, returnedBy: req.user.username || '', returnedAt: new Date() });
+    }
     if (statusMessage !== undefined) {
       updateQuery.$set.statusMessage = statusMessage;
     }
@@ -323,6 +367,12 @@ router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (r
       return res.status(404).json({ message: 'Case not found' });
     }
     
+    // 承認したときに精算・回収の処理を作る
+    await processingAfterStatusChange(updatedCase, 'case', status, req);
+    if (existing.status !== updatedCase.status) {
+      await writeAudit({ kind: 'case', id: updatedCase._id, code: updatedCase.case_id, action: STATUS_AUDIT_ACTION[status] || 'STATUS_CHANGE', req, before: { status: existing.status }, after: { status: updatedCase.status }, comment: reason });
+    }
+
     caseEvents.emit('CASE_UPDATED', updatedCase);
     
     res.json(updatedCase);
@@ -333,7 +383,7 @@ router.patch('/:id/status', requireRole('admin', 'account', 'support'), async (r
 });
 
 // Create a settlement for a case
-router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => {
+router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, res) => {
   try {
     const caseId = req.params.id;
     const {
@@ -360,6 +410,9 @@ router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => 
     }
     if (existingCase.status === 'Completed') {
       return res.status(409).json({ message: 'Case is already settled and cannot be re-settled' });
+    }
+    if (existingCase.status === CANCELLED || existingCase.status === ON_HOLD) {
+      return res.status(409).json({ message: '取消・保留中の案件は精算できません' });
     }
 
     // Validate financial amounts are positive numbers
@@ -419,6 +472,7 @@ router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => 
     }
     
     await existingCase.save();
+    await afterLegacyProcessing(existingCase, 'case', req, 'SETTLEMENT', financials.netPayable);
 
     res.status(201).json({ message: 'Settlement processed successfully', settlement });
   } catch (error) {
@@ -426,13 +480,20 @@ router.post('/:id/settle', requireRole('admin', 'account'), async (req, res) => 
     res.status(500).json({ message: 'Server error processing settlement' });
   }
 });
-router.delete('/:id', requireRole('admin', 'account'), async (req, res) => {
+// 物理削除は admin が「申請中」の案件にだけ使える。それ以外は取消（POST /:id/cancel）を使う
+router.delete('/:id', requirePermission('DELETE_RECORD'), async (req, res) => {
   try {
     const caseId = req.params.id;
-    const deletedCase = await Case.findOneAndDelete(buildCaseQuery(caseId));
-    if (!deletedCase) {
+    const existing = await Case.findOne(buildCaseQuery(caseId));
+    if (!existing) {
       return res.status(404).json({ message: 'Case not found' });
     }
+    const hasItems = await ProcessingItem.exists({ 'source.kind': 'case', 'source.id': String(existing._id) });
+    if (req.user.role !== 'admin' || isPostApproval(existing.status) || existing.status === CANCELLED || hasItems) {
+      return res.status(409).json({ message: '削除はできません。「取消」を使ってください（削除は管理者が申請中の案件にだけ使えます）' });
+    }
+    const deletedCase = await Case.findOneAndDelete(buildCaseQuery(caseId));
+    await writeAudit({ kind: 'case', id: existing._id, code: existing.case_id, action: 'DELETE', req, before: { status: existing.status, expense_type: existing.expense_type, expense_amount: existing.expense_amount } });
     res.json({ message: 'Case deleted successfully', deletedCase });
   } catch (error) {
     console.error('Error deleting case:', error);
@@ -440,12 +501,15 @@ router.delete('/:id', requireRole('admin', 'account'), async (req, res) => {
   }
 });
 
-router.post('/:id/deduct-term', requireRole('admin', 'account'), async (req, res) => {
+router.post('/:id/deduct-term', requirePermission('UPDATE_PROCESSING'), async (req, res) => {
   try {
     const caseId = req.params.id;
     const existingCase = await Case.findOne(buildCaseQuery(caseId));
     if (!existingCase) {
       return res.status(404).json({ message: 'Case not found' });
+    }
+    if (existingCase.status === CANCELLED || existingCase.status === ON_HOLD) {
+      return res.status(409).json({ message: '取消・保留中の案件は天引きできません' });
     }
 
     // Increment paidTerms
@@ -468,6 +532,7 @@ router.post('/:id/deduct-term', requireRole('admin', 'account'), async (req, res
     }
 
     await existingCase.save();
+    await afterLegacyProcessing(existingCase, 'case', req, 'COLLECTION', existingCase.monthly_deduction);
     caseEvents.emit('CASE_UPDATED', existingCase);
 
     res.status(200).json({ message: 'Term deducted successfully', case: existingCase });
@@ -477,7 +542,7 @@ router.post('/:id/deduct-term', requireRole('admin', 'account'), async (req, res
   }
 });
 
-router.post('/:id/messages', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) {
@@ -534,7 +599,7 @@ router.post('/:id/messages', verifyToken, requireRole('admin', 'account', 'suppo
   }
 });
 
-router.all('/:id/messages/read', verifyToken, requireRole('admin', 'account', 'support'), async (req, res) => {
+router.all('/:id/messages/read', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const existing = await Case.findOne(buildCaseQuery(req.params.id));
     if (!existing) return res.status(404).json({ message: 'Case not found' });

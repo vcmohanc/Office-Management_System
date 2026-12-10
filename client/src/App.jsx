@@ -37,6 +37,13 @@ function App() {
           if (!res.ok) {
             localStorage.removeItem('token');
             setToken(null);
+          } else {
+            // 担当（内容確認・給与処理）は管理者が変えることがあるので、毎回最新にする
+            const data = await res.json().catch(() => null);
+            const stored = JSON.parse(localStorage.getItem('user') || 'null');
+            if (stored && data?.user) {
+              localStorage.setItem('user', JSON.stringify({ ...stored, duties: data.user.duties || {} }));
+            }
           }
         } catch (error) {
           console.error('Token validation error:', error);

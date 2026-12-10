@@ -479,6 +479,46 @@ export function calculateSuggestedExpenseCost({
   return 0;
 }
 
+/** Per-type fields of the registration screens, saved as type_details (key → label for display). */
+export const TYPE_DETAIL_LABELS = {
+  dateUsed: '利用日',
+  transportMethod: '交通手段',
+  dormitoryName: '寮名',
+  dormitoryStartDate: '利用開始日',
+  dormitoryEndDate: '利用終了日',
+  consultationDate: '診察日',
+  consultationFee: '診察代',
+  medicineCost: '薬代',
+  itemName: '備品名',
+  quantity: '数量',
+  purchaseDate: '購入日',
+  damageReason: '破損・故障の理由',
+  hostCompany: 'クライアント',
+  wifiStartDate: 'WIFI利用開始日'
+};
+
+/** The filled per-type fields of a case item: { key: value } (empty values left out). */
+export function buildTypeDetails(caseItem = {}) {
+  const details = {};
+  for (const key of Object.keys(TYPE_DETAIL_LABELS)) {
+    const value = caseItem[key];
+    if (value !== undefined && value !== null && String(value).trim() !== '') details[key] = value;
+  }
+  return details;
+}
+
+/** 添付書類の種類 (要件定義 1-13). */
+export const ATTACHMENT_DOC_TYPES = [
+  '領収書', 'レシート', '配送伝票', '行先証明', '定額小為替', '診療明細', '請求書', '天引き誓約書', '破損・故障写真', 'その他'
+];
+
+/** Attachments to save: [{ file, docType }] for each uploaded receipt (default 領収書). */
+export function buildAttachments(receipts = [], receiptTypes = {}) {
+  return (Array.isArray(receipts) ? receipts : [])
+    .filter(f => typeof f === 'string' && f)
+    .map(file => ({ file, docType: receiptTypes?.[file] || ATTACHMENT_DOC_TYPES[0] }));
+}
+
 /**
  * Registration settings of an expense type from 経費設定 (費用種別マスタ).
  * Missing settings keep the old behaviour: active, amount required, no attachment rule, no extra fields.

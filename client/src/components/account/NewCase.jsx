@@ -10,6 +10,9 @@ import {
   applyExpenseLimit, 
   getExpenseTypeSettings, 
   buildAdditionalFieldValues, 
+  buildAttachments, 
+  buildTypeDetails, 
+  ATTACHMENT_DOC_TYPES, 
   findMissingRequiredField, 
   classifyParty, 
   normalizeOptionValue, 
@@ -23,6 +26,9 @@ import { getDirection, calculateInstallments } from '../../utils/paymentUtils.js
 import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, Landmark, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ExpenseTypeExtraFields from '../common/ExpenseTypeExtraFields.jsx';
+import CasePartyFields from '../common/CasePartyFields.jsx';
+import { resolveCaseParties, targetCategoryLabel } from '../../utils/caseParties.js';
+import InstallmentRequestFields from '../common/InstallmentRequestFields.jsx';
 import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { 
   lookupPostalRate, 
@@ -77,6 +83,8 @@ export default function NewCase() {
   const [prefTravelRates, setPrefTravelRates] = useState(() => loadTravelRateMatrix());
   const [unsettledBalance, setUnsettledBalance] = useState(0);
   const [includeBalance, setIncludeBalance] = useState(false);
+  const [installmentRequested, setInstallmentRequested] = useState(false);
+  const [installmentMemo, setInstallmentMemo] = useState('');
   const [settlementMethod, setSettlementMethod] = useState('給与加算');
   const [recoveryPlan, setRecoveryPlan] = useState('給与控除（3ヶ月）');
   const [expectedSettlementDate, setExpectedSettlementDate] = useState('');
@@ -242,6 +250,14 @@ export default function NewCase() {
   const updateCase = (index, field, value) => {
     const newCases = [...cases];
     newCases[index][field] = value;
+
+    // 立替者・対象 follow the categories again until the registrant edits them
+    if (field === 'expenseType' || field === 'advancerCategory') delete newCases[index].payerName;
+    if (field === 'expenseType' || field === 'advancerCategory' || field === 'bearingParty') {
+      delete newCases[index].targetCategory;
+      delete newCases[index].targetName;
+    }
+    if (field === 'targetCategory') delete newCases[index].targetName;
 
     if (field === 'expenseType') {
       // Clear previous type-specific fields so the category fields refresh cleanly
@@ -410,6 +426,17 @@ export default function NewCase() {
     }
   };
 
+  // Defaults for 立替者（個人・農家）and 対象: staff and client chosen below, and the logged-in user
+  const loggedInUser = (() => {
+    try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; }
+  })();
+  const partyCtx = {
+    staffName: staffInfo.fullName || '',
+    partnerName: partnerInfo.partnerName || '',
+    userName: loggedInUser.fullName || loggedInUser.name || loggedInUser.username || '',
+    paymentTypes: options.PaymentType
+  };
+
   // 実費・上限・処理金額 of a case: 処理金額 = MIN(実費, 上限) for types with the limit setting (EN spec 5)
   const amountsFor = (c) => applyExpenseLimit(c.expense金額, c.suggested金額, isExpenseLimitApplied(c.expenseType, options.ExpenseType));
 
@@ -436,6 +463,7 @@ export default function NewCase() {
         // Each case carries only its own amount; the previous unsettled balance is added to the first case only
         const amounts = amountsFor(caseItem);
         const caseAmount = amounts.processing;
+        const parties = resolveCaseParties(caseItem, partyCtx);
         const balanceForCase = caseIndex === 0 && includeBalance ? unsettledBalance : 0;
         const isHost = isHostCompanyPairing(caseItem.advancerCategory, caseItem.bearingParty);
         // Provisional 回収方法 (経理部 sets the real one later); the model requires a value
@@ -460,6 +488,13 @@ export default function NewCase() {
           expense_amount: caseAmount,
           actual_amount: amounts.actual,
           limit_amount: amounts.limit,
+          payer_name: parties.payerName,
+          installment_requested: installmentRequested,
+          attachments: buildAttachments(caseItem.receipts, caseItem.receiptTypes),
+          type_details: buildTypeDetails(caseItem),
+          installment_memo: installmentRequested ? installmentMemo : '',
+          target_category: parties.targetCategory,
+          target_name: parties.targetName,
           additional_fields: buildAdditionalFieldValues(getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).additionalFields, caseItem.additionalValues),
           occurrence_date: caseItem.occurrenceDate || null,
           expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
@@ -689,7 +724,15 @@ export default function NewCase() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">クライアント</label>
-              <input type="text" value={caseItem.hostCompany || ''} onChange={(e) => updateCase(index, 'hostCompany', e.target.value)} placeholder="クライアントを入力" className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm" />
+              <select value={caseItem.hostCompany || ''} onChange={(e) => updateCase(index, 'hostCompany', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm bg-white text-gray-700">
+                <option value="">クライアントを選択（取引先）</option>
+                {caseItem.hostCompany && !partners.some(p => p.partner_name === caseItem.hostCompany) && (
+                  <option value={caseItem.hostCompany}>{caseItem.hostCompany}</option>
+                )}
+                {partners.map((p) => (
+                  <option key={p._id} value={p.partner_name}>{p.partner_name}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用開始日</label>
@@ -769,7 +812,8 @@ export default function NewCase() {
                   )}
                 </div>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-4 sm:mb-6">
+                {/* ① 種別 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">経費の種類 <span className="text-red-500">*</span></label>
                     <div className="relative">
@@ -785,22 +829,37 @@ export default function NewCase() {
                       <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者カテゴリ <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <select 
-                        value={normalizeOptionValue(options.AdvancerCategory, caseItem.advancerCategory, 'staff')}
-                        onChange={(e) => updateCase(index, 'advancerCategory', e.target.value)}
-                        className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
-                        <option value="">カテゴリを選択</option>
-                        {options.AdvancerCategory.map((opt) => (
-                          <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
+                </div>
+
+                {/* ② 立替者区分・立替者 ③ 対象区分・対象 */}
+                <CasePartyFields
+                  caseItem={caseItem}
+                  index={index}
+                  onChange={updateCase}
+                  ctx={partyCtx}
+                  partners={partners}
+                  advancerSelect={(
+                    <div>
+                      <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者カテゴリ <span className="text-red-500">*</span></label>
+                      <div className="relative">
+                        <select 
+                          value={normalizeOptionValue(options.AdvancerCategory, caseItem.advancerCategory, 'staff')}
+                          onChange={(e) => updateCase(index, 'advancerCategory', e.target.value)}
+                          className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
+                          <option value="">カテゴリを選択</option>
+                          {options.AdvancerCategory.map((opt) => (
+                            <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
+                      </div>
                     </div>
-                  </div>
-                  <div className="sm:col-span-2 lg:col-span-1">
+                  )}
+                />
+
+                {/* ④ 負担先 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
+                  <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">負担先 <span className="text-red-500">*</span></label>
                     <div className="relative">
                       <select 
@@ -816,22 +875,9 @@ export default function NewCase() {
                     </div>
                   </div>
                 </div>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">処理区分 <span className="ml-1 text-xs font-normal text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">自動判定</span></label>
-                    <div className="w-full min-h-[38px] px-3 sm:px-4 py-2 border border-gray-200 bg-gray-50 rounded-md text-sm flex items-center" aria-live="polite">
-                      {caseItem.advancerName ? (
-                        <span className="font-medium text-gray-800">{getProcessTypeLabel(caseItem.advancerName, options.PaymentType)}</span>
-                      ) : (
-                        <span className="text-gray-400">
-                          {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
-                            ? 'この組み合わせの処理区分はありません'
-                            : '立替者と負担先を選ぶと自動で決まります'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+
+                {/* ⑤ 金額・発生日・種別ごとの項目 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
                     <div className="flex items-center justify-between mb-1.5 sm:mb-2">
                       <label className="block text-sm font-bold text-gray-700">経費金額 (¥) {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).amountRequired && <span className="text-red-500">*</span>}</label>
@@ -868,9 +914,6 @@ export default function NewCase() {
                       return null;
                     })()}
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">発生日 <span className="text-red-500">*</span></label>
                     <input
@@ -891,6 +934,24 @@ export default function NewCase() {
                     index={index}
                     onChange={updateCase}
                   />
+                </div>
+
+                {/* ⑥ 処理区分（自動判定） */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">処理区分 <span className="ml-1 text-xs font-normal text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">自動判定</span></label>
+                    <div className="w-full min-h-[38px] px-3 sm:px-4 py-2 border border-gray-200 bg-gray-50 rounded-md text-sm flex items-center" aria-live="polite">
+                      {caseItem.advancerName ? (
+                        <span className="font-medium text-gray-800">{getProcessTypeLabel(caseItem.advancerName, options.PaymentType)}</span>
+                      ) : (
+                        <span className="text-gray-400">
+                          {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
+                            ? 'この組み合わせの処理区分はありません'
+                            : '立替者と負担先を選ぶと自動で決まります'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1185,6 +1246,14 @@ export default function NewCase() {
                           <div key={i} className="text-xs bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md flex items-center max-w-full border border-gray-200">
                             <FileText className="w-3 h-3 mr-1 shrink-0 text-[#162D50]" /> 
                             <span className="truncate">{typeof file === 'string' ? (file.includes('-') ? file.split('-').slice(1).join('-') : file) : file.name}</span>
+                            <select
+                              value={caseItem.receiptTypes?.[file] || ATTACHMENT_DOC_TYPES[0]}
+                              onChange={(e) => updateCase(index, 'receiptTypes', { ...(caseItem.receiptTypes || {}), [file]: e.target.value })}
+                              aria-label="書類の種類"
+                              className="ml-2 text-xs border border-gray-300 rounded px-1 py-0.5 bg-white text-gray-700"
+                            >
+                              {ATTACHMENT_DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                            </select>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1322,6 +1391,13 @@ export default function NewCase() {
               </div>
             </div>
           </div>
+
+          <InstallmentRequestFields
+            requested={installmentRequested}
+            memo={installmentMemo}
+            onRequestedChange={setInstallmentRequested}
+            onMemoChange={setInstallmentMemo}
+          />
 
           {/* Conditional Sections Based on Direction */}
           {direction === 'ADD' && (
@@ -1485,6 +1561,23 @@ export default function NewCase() {
                             </div>
                           );
                         })()}
+                        {(() => {
+                          const parties = resolveCaseParties(c, partyCtx);
+                          return (
+                            <>
+                              {parties.payerName && (
+                                <div className="flex justify-between items-center">
+                                  <span className="text-gray-500">立替者</span>
+                                  <span className="font-medium text-gray-700">{parties.payerName}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">対象</span>
+                                <span className="font-medium text-gray-700">{targetCategoryLabel(parties.targetCategory)}{parties.targetName ? `：${parties.targetName}` : ''}</span>
+                              </div>
+                            </>
+                          );
+                        })()}
                         <div className="flex justify-between items-center">
                           <span className="text-gray-500">発生日</span>
                           <span className="font-medium text-gray-700">{c.occurrenceDate || '-'}</span>
@@ -1530,6 +1623,13 @@ export default function NewCase() {
                     <p className="text-blue-200 text-xs leading-relaxed">
                       回収方法・分割回数・回収開始月は、登録後に経理部で設定します。
                     </p>
+                  )}
+                  <div className="flex justify-between items-center">
+                    <span className="text-blue-200">分割希望</span>
+                    <span className="font-medium">{installmentRequested ? 'あり' : 'なし'}</span>
+                  </div>
+                  {installmentRequested && installmentMemo && (
+                    <p className="text-blue-100 text-xs leading-relaxed whitespace-pre-wrap">{installmentMemo}</p>
                   )}
                 </div>
               </div>

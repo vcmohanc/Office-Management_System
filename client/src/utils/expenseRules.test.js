@@ -22,8 +22,11 @@ import {
   getProcessTypeLabel,
   getProcessTypeGroup,
   isExpenseLimitApplied,
-  applyExpenseLimit
+  applyExpenseLimit,
+  buildTypeDetails,
+  buildAttachments
 } from './expenseRules.js';
+import { resolveCaseParties } from './caseParties.js';
 
 describe('expenseRules utils', () => {
   describe('toJP translation helper', () => {
@@ -428,6 +431,36 @@ describe('expenseRules utils', () => {
       const merged = getMergedPaymentOptions(custom);
       assert.strictEqual(merged.length, 9);
       assert.strictEqual(merged.some(m => m.value === 'Cash Handover'), true);
+    });
+  });
+
+  describe('registration details (group 5)', () => {
+    const ctx = { staffName: 'Staff A', partnerName: 'XX Farm', userName: 'office1' };
+
+    it('defaults 立替者 and 対象 from the case', () => {
+      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Service Staff' }, ctx),
+        { payerName: 'VC', targetCategory: 'staff', targetName: 'Staff A' });
+      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Farm' }, ctx),
+        { payerName: 'VC', targetCategory: 'farm', targetName: 'XX Farm' });
+      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'Farm', bearingParty: 'Service Staff' }, ctx),
+        { payerName: 'XX Farm', targetCategory: 'staff', targetName: 'Staff A' });
+      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'Support Staff', bearingParty: 'VC' }, ctx),
+        { payerName: 'office1', targetCategory: 'other', targetName: '' });
+    });
+
+    it('keeps what the registrant typed, even an empty value', () => {
+      const r = resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Farm', payerName: '', targetCategory: 'other', targetName: 'B社' }, ctx);
+      assert.deepStrictEqual(r, { payerName: '', targetCategory: 'other', targetName: 'B社' });
+    });
+
+    it('collects filled per-type fields only', () => {
+      assert.deepStrictEqual(buildTypeDetails({ dormitoryName: 'A寮', quantity: '', hostCompany: 'XX Farm', expenseType: 'Wifi' }),
+        { dormitoryName: 'A寮', hostCompany: 'XX Farm' });
+    });
+
+    it('pairs each receipt with its document type', () => {
+      assert.deepStrictEqual(buildAttachments(['a.pdf', 'b.jpg'], { 'b.jpg': '配送伝票' }),
+        [{ file: 'a.pdf', docType: '領収書' }, { file: 'b.jpg', docType: '配送伝票' }]);
     });
   });
 });

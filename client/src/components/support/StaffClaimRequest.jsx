@@ -10,6 +10,9 @@ import {
   applyExpenseLimit, 
   getExpenseTypeSettings, 
   buildAdditionalFieldValues, 
+  buildAttachments, 
+  buildTypeDetails, 
+  ATTACHMENT_DOC_TYPES, 
   findMissingRequiredField, 
   classifyParty, 
   normalizeOptionValue, 
@@ -23,6 +26,9 @@ import { getDirection, calculateInstallments } from '../../utils/paymentUtils.js
 import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, Landmark, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ExpenseTypeExtraFields from '../common/ExpenseTypeExtraFields.jsx';
+import CasePartyFields from '../common/CasePartyFields.jsx';
+import { resolveCaseParties, targetCategoryLabel } from '../../utils/caseParties.js';
+import InstallmentRequestFields from '../common/InstallmentRequestFields.jsx';
 import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { 
   lookupPostalRate, 
@@ -37,6 +43,12 @@ import SearchableRegionSelect from '../common/SearchableRegionSelect.jsx';
 
 
 
+// Today as YYYY-MM-DD in local time (default 発生日)
+const todayLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export default function StaffClaimRequest() {
   const [newCaseStep, setNewCaseStep] = useState(1);
   const [options, setOptions] = useState({
@@ -49,6 +61,7 @@ export default function StaffClaimRequest() {
     id: 1,
     expenseType: '種類を選択',
     advancerCategory: 'カテゴリを選択',
+    occurrenceDate: todayLocal(),
     bearingParty: '負担先を選択',
     expense金額: 0,
     advancerName: ''
@@ -69,6 +82,8 @@ export default function StaffClaimRequest() {
   const [prefTravelRates, setPrefTravelRates] = useState(() => loadTravelRateMatrix());
   const [unsettledBalance, setUnsettledBalance] = useState(0);
   const [includeBalance, setIncludeBalance] = useState(false);
+  const [installmentRequested, setInstallmentRequested] = useState(false);
+  const [installmentMemo, setInstallmentMemo] = useState('');
   const [settlementMethod, setSettlementMethod] = useState('給与加算');
   const [recoveryPlan, setRecoveryPlan] = useState('給与控除（3ヶ月）');
   const [expectedSettlementDate, setExpectedSettlementDate] = useState('');
@@ -248,6 +263,14 @@ export default function StaffClaimRequest() {
     const newCases = [...cases];
     newCases[index][field] = value;
 
+    // 立替者・対象 follow the categories again until the registrant edits them
+    if (field === 'expenseType' || field === 'advancerCategory') delete newCases[index].payerName;
+    if (field === 'expenseType' || field === 'advancerCategory' || field === 'bearingParty') {
+      delete newCases[index].targetCategory;
+      delete newCases[index].targetName;
+    }
+    if (field === 'targetCategory') delete newCases[index].targetName;
+
     if (field === 'expenseType') {
       // Clear previous type-specific fields so the category fields refresh cleanly
       delete newCases[index].sender;
@@ -346,6 +369,7 @@ export default function StaffClaimRequest() {
       id: Date.now(),
       expenseType: '種類を選択',
       advancerCategory: 'カテゴリを選択',
+      occurrenceDate: todayLocal(),
       bearingParty: '負担先を選択',
       expense金額: '',
       suggested金額: 0,
@@ -414,6 +438,17 @@ export default function StaffClaimRequest() {
     }
   };
 
+  // Defaults for 立替者（個人・農家）and 対象: staff and client chosen below, and the logged-in user
+  const loggedInUser = (() => {
+    try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; }
+  })();
+  const partyCtx = {
+    staffName: staffInfo.fullName || '',
+    partnerName: partnerInfo.partnerName || '',
+    userName: loggedInUser.fullName || loggedInUser.name || loggedInUser.username || '',
+    paymentTypes: options.PaymentType
+  };
+
   // 実費・上限・処理金額 of a case: 処理金額 = MIN(実費, 上限) for types with the limit setting (EN spec 5)
   const amountsFor = (c) => applyExpenseLimit(c.expense金額, c.suggested金額, isExpenseLimitApplied(c.expenseType, options.ExpenseType));
 
@@ -440,6 +475,7 @@ export default function StaffClaimRequest() {
         // Each case carries only its own amount; the previous unsettled balance is added to the first case only
         const amounts = amountsFor(caseItem);
         const caseAmount = amounts.processing;
+        const parties = resolveCaseParties(caseItem, partyCtx);
         const balanceForCase = caseIndex === 0 && includeBalance ? unsettledBalance : 0;
         const isHost = isHostCompanyPairing(caseItem.advancerCategory, caseItem.bearingParty);
         const payload = {
@@ -459,8 +495,16 @@ export default function StaffClaimRequest() {
           payment_process_types: caseProcessTypes[caseIndex],
           bearing_party: caseItem.bearingParty,
           expense_amount: caseAmount,
+          occurrence_date: caseItem.occurrenceDate || null,
           actual_amount: amounts.actual,
           limit_amount: amounts.limit,
+          payer_name: parties.payerName,
+          installment_requested: installmentRequested,
+          attachments: buildAttachments(caseItem.receipts, caseItem.receiptTypes),
+          type_details: buildTypeDetails(caseItem),
+          installment_memo: installmentRequested ? installmentMemo : '',
+          target_category: parties.targetCategory,
+          target_name: parties.targetName,
           additional_fields: buildAdditionalFieldValues(getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).additionalFields, caseItem.additionalValues),
           expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
           expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
@@ -525,6 +569,7 @@ export default function StaffClaimRequest() {
         id: Date.now(),
         expenseType: '種類を選択',
         advancerCategory: 'カテゴリを選択',
+        occurrenceDate: todayLocal(),
         bearingParty: '負担先を選択',
         expense金額: '',
         suggested金額: 0,
@@ -687,7 +732,15 @@ export default function StaffClaimRequest() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">クライアント</label>
-              <input type="text" value={caseItem.hostCompany || ''} onChange={(e) => updateCase(index, 'hostCompany', e.target.value)} placeholder="クライアントを入力" className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm" />
+              <select value={caseItem.hostCompany || ''} onChange={(e) => updateCase(index, 'hostCompany', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm bg-white text-gray-700">
+                <option value="">クライアントを選択（取引先）</option>
+                {caseItem.hostCompany && !partners.some(p => p.partner_name === caseItem.hostCompany) && (
+                  <option value={caseItem.hostCompany}>{caseItem.hostCompany}</option>
+                )}
+                {partners.map((p) => (
+                  <option key={p._id} value={p.partner_name}>{p.partner_name}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用開始日</label>
@@ -767,7 +820,8 @@ export default function StaffClaimRequest() {
                   )}
                 </div>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-4 sm:mb-6">
+                {/* ① 種別 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">経費の種類 <span className="text-red-500">*</span></label>
                     <div className="relative">
@@ -783,22 +837,37 @@ export default function StaffClaimRequest() {
                       <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者カテゴリ <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <select 
-                        value={normalizeOptionValue(options.AdvancerCategory, caseItem.advancerCategory, 'staff')}
-                        onChange={(e) => updateCase(index, 'advancerCategory', e.target.value)}
-                        className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
-                        <option value="">カテゴリを選択</option>
-                        {options.AdvancerCategory.map((opt) => (
-                          <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
+                </div>
+
+                {/* ② 立替者区分・立替者 ③ 対象区分・対象 */}
+                <CasePartyFields
+                  caseItem={caseItem}
+                  index={index}
+                  onChange={updateCase}
+                  ctx={partyCtx}
+                  partners={partners}
+                  advancerSelect={(
+                    <div>
+                      <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者カテゴリ <span className="text-red-500">*</span></label>
+                      <div className="relative">
+                        <select 
+                          value={normalizeOptionValue(options.AdvancerCategory, caseItem.advancerCategory, 'staff')}
+                          onChange={(e) => updateCase(index, 'advancerCategory', e.target.value)}
+                          className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
+                          <option value="">カテゴリを選択</option>
+                          {options.AdvancerCategory.map((opt) => (
+                            <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
+                      </div>
                     </div>
-                  </div>
-                  <div className="sm:col-span-2 lg:col-span-1">
+                  )}
+                />
+
+                {/* ④ 負担先 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
+                  <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">負担先 <span className="text-red-500">*</span></label>
                     <div className="relative">
                       <select 
@@ -814,22 +883,9 @@ export default function StaffClaimRequest() {
                     </div>
                   </div>
                 </div>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">処理区分 <span className="ml-1 text-xs font-normal text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">自動判定</span></label>
-                    <div className="w-full min-h-[38px] px-3 sm:px-4 py-2 border border-gray-200 bg-gray-50 rounded-md text-sm flex items-center" aria-live="polite">
-                      {caseItem.advancerName ? (
-                        <span className="font-medium text-gray-800">{getProcessTypeLabel(caseItem.advancerName, options.PaymentType)}</span>
-                      ) : (
-                        <span className="text-gray-400">
-                          {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
-                            ? 'この組み合わせの処理区分はありません'
-                            : '立替者と負担先を選ぶと自動で決まります'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+
+                {/* ⑤ 金額・発生日・種別ごとの項目 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
                     <div className="flex items-center justify-between mb-1.5 sm:mb-2">
                       <label className="block text-sm font-bold text-gray-700">経費金額 (¥) {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).amountRequired && <span className="text-red-500">*</span>}</label>
@@ -866,6 +922,16 @@ export default function StaffClaimRequest() {
                       return null;
                     })()}
                   </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">発生日 <span className="text-red-500">*</span></label>
+                    <input
+                      type="date"
+                      value={caseItem.occurrenceDate || ''}
+                      onChange={(e) => updateCase(index, 'occurrenceDate', e.target.value)}
+                      className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm"
+                    />
+                    <p className="mt-1 text-xs text-gray-400">経費が発生した日（月次処理の基準日）</p>
+                  </div>
                 </div>
 
                 <div key={`${caseItem.expenseType || 'none'}-${index}`}>
@@ -876,6 +942,24 @@ export default function StaffClaimRequest() {
                     index={index}
                     onChange={updateCase}
                   />
+                </div>
+
+                {/* ⑥ 処理区分（自動判定） */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8">
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">処理区分 <span className="ml-1 text-xs font-normal text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">自動判定</span></label>
+                    <div className="w-full min-h-[38px] px-3 sm:px-4 py-2 border border-gray-200 bg-gray-50 rounded-md text-sm flex items-center" aria-live="polite">
+                      {caseItem.advancerName ? (
+                        <span className="font-medium text-gray-800">{getProcessTypeLabel(caseItem.advancerName, options.PaymentType)}</span>
+                      ) : (
+                        <span className="text-gray-400">
+                          {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
+                            ? 'この組み合わせの処理区分はありません'
+                            : '立替者と負担先を選ぶと自動で決まります'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1167,6 +1251,14 @@ export default function StaffClaimRequest() {
                           <div key={i} className="text-xs bg-gray-100 text-gray-700 px-2.5 py-1 rounded-md flex items-center max-w-full border border-gray-200">
                             <FileText className="w-3 h-3 mr-1 shrink-0 text-[#162D50]" /> 
                             <span className="truncate">{typeof file === 'string' ? (file.includes('-') ? file.split('-').slice(1).join('-') : file) : file.name}</span>
+                            <select
+                              value={caseItem.receiptTypes?.[file] || ATTACHMENT_DOC_TYPES[0]}
+                              onChange={(e) => updateCase(index, 'receiptTypes', { ...(caseItem.receiptTypes || {}), [file]: e.target.value })}
+                              aria-label="書類の種類"
+                              className="ml-2 text-xs border border-gray-300 rounded px-1 py-0.5 bg-white text-gray-700"
+                            >
+                              {ATTACHMENT_DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                            </select>
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1215,6 +1307,10 @@ export default function StaffClaimRequest() {
                   }
                   if (!determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType)) {
                     toast.error(`案件カテゴリ #${i+1}：この立替者と負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
+                    return;
+                  }
+                  if (!c.occurrenceDate) {
+                    toast.error(`案件カテゴリ #${i+1} の発生日を入力してください。`);
                     return;
                   }
                   const missingField = findMissingRequiredField(typeSettings.additionalFields, c.additionalValues);
@@ -1291,119 +1387,12 @@ export default function StaffClaimRequest() {
             </div>
           </div>
 
-          {/* Conditional Sections Based on Direction */}
-          {direction === 'DEDUCT' && (
-            <div className="bg-white border border-gray-200 rounded-lg shadow-xs mt-6">
-              <div className="p-4 sm:p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div className="flex items-center text-[#162D50] font-bold text-sm sm:text-base">
-                    <FileText className="w-4 h-4 mr-2 shrink-0" />
-                    <span>負担先からの回収 (Collection from responsible party)</span>
-                  </div>
-                  <span className={`self-start sm:self-auto text-xs font-medium px-2.5 py-1 rounded border ${isHostCompanyPairing(cases[0]?.advancerCategory, cases[0]?.bearingParty) ? 'bg-purple-100 text-purple-800 border-purple-400' : 'bg-red-100 text-red-800 border-red-400'}`}>
-                    {isHostCompanyPairing(cases[0]?.advancerCategory, cases[0]?.bearingParty) 
-                      ? `ホスト会社案件 (${cases[0]?.advancerCategory} ↔ ${cases[0]?.bearingParty})`
-                      : `Employee-borne (負担先: ${cases[0]?.bearingParty}) → 給与控除`}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">回収方法 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      {(() => {
-                        const available = getAvailableCollectionMethods(
-                          cases[0]?.advancerName || 'salary_deduction',
-                          cases[0]?.advancerCategory || '',
-                          cases[0]?.bearingParty || ''
-                        );
-                        return (
-                          <select 
-                            value={collectionMethod} 
-                            onChange={e => setCollectionMethod(e.target.value)} 
-                            className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-700 appearance-none text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]">
-                            {available.map(opt => (
-                              <option key={opt.value} value={opt.value}>{opt.label}</option>
-                            ))}
-                          </select>
-                        );
-                      })()}
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">分割回数 (Installments) <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      {isHostCompanyPairing(cases[0]?.advancerCategory, cases[0]?.bearingParty) ? (
-                        <select 
-                          value={1} 
-                          disabled 
-                          className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none bg-gray-100 text-gray-700 text-sm cursor-not-allowed">
-                          <option value={1}>一括払い (Single Payment / Lump-sum)</option>
-                        </select>
-                      ) : (
-                        <select value={installmentCount} onChange={e => setInstallmentCount(Number(e.target.value))} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm">
-                          <option value={1}>一括払い (Lump-sum)</option>
-                          {[...Array(5)].map((_, i) => (
-                            <option key={i+2} value={i+2}>{i+2}回払い</option>
-                          ))}
-                        </select>
-                      )}
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">回収開始月 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <input type="month" value={collectionStartMonth} onChange={e => setCollectionStartMonth(e.target.value)} min={new Date().toISOString().slice(0, 7)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-                    </div>
-                  </div>
-                </div>
-
-                {collectionStartMonth && finalTotal金額 > 0 && (
-                  <div className="mb-6">
-                    <label className="block text-sm font-bold text-gray-700 mb-2">控除スケジュールプレビュー (Deduction Schedule Preview)</label>
-                    <div className="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                      <table className="w-full min-w-[500px] text-xs sm:text-sm text-left text-gray-500 border border-gray-200">
-                        <thead className="text-xs text-gray-700 uppercase bg-gray-50">
-                          <tr>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">No.</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Month</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Amount</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Remaining</th>
-                            <th className="px-3 sm:px-4 py-2.5 sm:py-3 border-b">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {installmentSchedule.map((inst) => (
-                            <tr key={inst.no} className={`bg-white border-b ${inst.amount > maxDeduction ? 'bg-red-50' : ''}`}>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3">{inst.no}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3">{inst.month}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3 text-red-600 font-semibold">¥{inst.amount.toLocaleString()}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3">¥{inst.remaining.toLocaleString()}</td>
-                              <td className="px-3 sm:px-4 py-2 sm:py-3"><span className="bg-gray-100 text-gray-800 text-xs px-2 py-0.5 rounded font-medium">SCHEDULED</span></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    {exceedsMax && (
-                      <div className="mt-2 text-red-600 text-xs sm:text-sm flex items-start sm:items-center">
-                        <AlertTriangle className="w-4 h-4 mr-1 shrink-0 mt-0.5 sm:mt-0" />
-                        <span>毎月の控除額が上限（¥{maxDeduction.toLocaleString()}）を超えています。少なくとも {minInstallments} 回以上の分割払いを推奨します。</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-                
-                <div className="flex items-start mt-4">
-                  <input type="checkbox" id="laborConsent" checked={laborConsent} onChange={e => setLaborConsent(e.target.checked)} className="mt-1 w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 shrink-0 cursor-pointer" />
-                  <label htmlFor="laborConsent" className="ml-2.5 text-xs sm:text-sm font-medium text-gray-900 leading-relaxed cursor-pointer">
-                    労使協定の確認（従業員の同意済み）/ Employee consent confirmed (Labor Standards Act Art. 24) <span className="text-red-500">*</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
+          <InstallmentRequestFields
+            requested={installmentRequested}
+            memo={installmentMemo}
+            onRequestedChange={setInstallmentRequested}
+            onMemoChange={setInstallmentMemo}
+          />
 
           {/* Navigation Buttons for Step 2 */}
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 sm:space-x-4 mt-6">
@@ -1414,16 +1403,7 @@ export default function StaffClaimRequest() {
             </button>
             <button 
               onClick={() => {
-                if (direction === 'DEDUCT') {
-                  if (!collectionStartMonth) {
-                    toast.error('回収開始月を入力してください。');
-                    return;
-                  }
-                  if (!laborConsent) {
-                    toast.error('労使協定の確認（同意）にチェックを入れてください。');
-                    return;
-                  }
-                }
+                // 回収方法・分割回数・回収開始月 are set later by 経理部 (登録者は経理判断をしない)
 
                 if (staffInfo.visaAvailableTime) {
                   const visaDate = new Date(staffInfo.visaAvailableTime);
@@ -1434,13 +1414,6 @@ export default function StaffClaimRequest() {
                       const expectedDate = new Date(expectedSettlementDate);
                       if (visaDate < expectedDate) isVisaInvalid = true;
                     }
-                  } else {
-                    let finalPlanDate = new Date(collectionStartMonth + '-01');
-                    if (installmentCount > 1) {
-                      finalPlanDate.setMonth(finalPlanDate.getMonth() + installmentCount - 1);
-                    }
-                    finalPlanDate = new Date(finalPlanDate.getFullYear(), finalPlanDate.getMonth() + 1, 0);
-                    if (visaDate < finalPlanDate) isVisaInvalid = true;
                   }
 
                   if (isVisaInvalid) {
@@ -1451,7 +1424,7 @@ export default function StaffClaimRequest() {
 
                 setNewCaseStep(3);
               }}
-              className={`w-full sm:w-auto justify-center px-8 py-3 rounded-md font-bold text-sm flex items-center transition-colors shadow-xs cursor-pointer ${(direction === 'DEDUCT' && (!collectionStartMonth || !laborConsent)) ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#0A192F] text-white hover:bg-[#162D50]'}`}
+              className={`w-full sm:w-auto justify-center px-8 py-3 rounded-md font-bold text-sm flex items-center transition-colors shadow-xs cursor-pointer bg-[#0A192F] text-white hover:bg-[#162D50]`}
             >
               次へ <ArrowRight className="w-4 h-4 ml-2" />
             </button>
@@ -1523,6 +1496,27 @@ export default function StaffClaimRequest() {
                             </div>
                           );
                         })()}
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-500">発生日</span>
+                          <span className="font-medium text-gray-700">{c.occurrenceDate || '-'}</span>
+                        </div>
+                        {(() => {
+                          const parties = resolveCaseParties(c, partyCtx);
+                          return (
+                            <>
+                              {parties.payerName && (
+                                <div className="flex justify-between items-center">
+                                  <span className="text-gray-500">立替者</span>
+                                  <span className="font-medium text-gray-700">{parties.payerName}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between items-center">
+                                <span className="text-gray-500">対象</span>
+                                <span className="font-medium text-gray-700">{targetCategoryLabel(parties.targetCategory)}{parties.targetName ? `：${parties.targetName}` : ''}</span>
+                              </div>
+                            </>
+                          );
+                        })()}
                         {c.advancerName && (
                           <div className="flex justify-between items-center">
                             <span className="text-gray-500">処理区分</span>
@@ -1549,23 +1543,15 @@ export default function StaffClaimRequest() {
                     <span className="text-blue-200">支払い方向</span>
                     <span className="font-medium">{direction === 'ADD' ? '給与上乗せ (Addition)' : direction === 'DEDUCT' ? '給与天引き (Deduction)' : '給与処理なし'}</span>
                   </div>
-                  {direction === 'DEDUCT' && (
-                    <>
-                      <div className="flex justify-between items-center">
-                        <span className="text-blue-200">分割回数</span>
-                        <span className="font-medium">{installmentCount}回払い</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-blue-200">回収開始月</span>
-                        <span className="font-medium">{collectionStartMonth}</span>
-                      </div>
-                      {installmentCount > 1 && (
-                        <div className="flex justify-between items-center border-t border-blue-800/50 pt-3 mt-3">
-                          <span className="text-blue-200">初回控除額</span>
-                          <span className="font-bold text-white text-base sm:text-lg">¥ {installmentSchedule[0]?.amount.toLocaleString()}</span>
-                        </div>
-                      )}
-                    </>
+                  <p className="text-blue-200 text-xs leading-relaxed">
+                    回収方法・分割回数・回収開始月は、登録後に経理部で設定します。
+                  </p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-blue-200">分割希望</span>
+                    <span className="font-medium">{installmentRequested ? 'あり' : 'なし'}</span>
+                  </div>
+                  {installmentRequested && installmentMemo && (
+                    <p className="text-blue-100 text-xs leading-relaxed whitespace-pre-wrap">{installmentMemo}</p>
                   )}
                 </div>
               </div>

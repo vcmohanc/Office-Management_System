@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { DUTIES, dutiesOf } from '../../utils/permissions.js';
 import {
   Shield, ArrowLeft, Edit2, Eye, X, Check, Search,
   Users, UserCheck, Briefcase, HeadphonesIcon, Key,
@@ -24,6 +25,14 @@ function getInitials(username) {
   if (!username) return '?';
   return username.slice(0, 2).toUpperCase();
 }
+
+const DUTY_HINTS = {
+  reviewer: '申請内容の確認・差戻し・却下・承認・編集・取消',
+  payroll: '精算・回収の処理の更新（給与天引き・分割・派遣先請求控除・退職時の天引き）'
+};
+
+/** 経理部門のユーザーの担当（一覧用） */
+const dutyText = (user) => (user.role === 'account' ? dutiesOf(user).map(d => DUTIES[d]).join('・') || '担当なし' : '');
 
 function RoleBadge({ role }) {
   const cfg = ROLE_CONFIG[role] || { label: role, color: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' };
@@ -97,7 +106,9 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
       role: user.role,
       password: '',
       assignedPartners: Array.isArray(user.assignedPartners) ? [...user.assignedPartners] : [],
-      assignedBranches: Array.isArray(user.assignedBranches) ? [...user.assignedBranches] : []
+      assignedBranches: Array.isArray(user.assignedBranches) ? [...user.assignedBranches] : [],
+      // 経理部門の担当（要件定義 1-20）。未設定は「担当あり」
+      duties: { reviewer: user.duties?.reviewer !== false, payroll: user.duties?.payroll !== false }
     });
     setPartnerSearch('');
     setShowPwd(false);
@@ -168,6 +179,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
         assignedBranches: editForm.role === 'support' ? assignedBranches : []
       };
       if (editForm.password) body.password = editForm.password;
+      if (editForm.role === 'account' && !isSupportOnly && editForm.duties) body.duties = editForm.duties;
 
       const res  = await apiFetch(`/api/auth/users/${editUser._id}`, {
         method: 'PUT',
@@ -423,6 +435,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                     </td>
                     <td className="py-3.5 sm:py-4 px-4 sm:px-6">
                       <RoleBadge role={user.role} />
+                      {user.role === 'account' && <div className="text-[11px] text-gray-500 mt-1">担当：{dutyText(user)}</div>}
                     </td>
                     <td className="py-3.5 sm:py-4 px-4 sm:px-6">
                       {user.role === 'support' ? (
@@ -649,6 +662,25 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                   </select>
                 </div>
               </div>
+
+              {/* 経理部門の担当（要件定義 1-20）：内容確認者・経理/給与処理担当者 */}
+              {editForm.role === 'account' && !isSupportOnly && (
+                <div className="pt-2 border-t border-gray-100">
+                  <p className="text-xs font-bold text-gray-700 mb-1">経理部門の担当</p>
+                  <p className="text-xs text-gray-500 mb-2">同じ人が両方を兼ねても、別の人に分けてもかまいません。</p>
+                  {Object.entries(DUTIES).map(([key, label]) => (
+                    <label key={key} className="flex items-start gap-2 py-1 text-sm cursor-pointer">
+                      <input type="checkbox" className="mt-0.5 w-4 h-4"
+                        checked={editForm.duties?.[key] !== false}
+                        onChange={e => setEditForm(prev => ({ ...prev, duties: { ...prev.duties, [key]: e.target.checked } }))} />
+                      <span>
+                        <span className="font-medium text-gray-800">{label}</span>
+                        <span className="block text-xs text-gray-500">{DUTY_HINTS[key]}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
 
               {/* Support Partner Assignment Section */}
               {editForm.role === 'support' && (
