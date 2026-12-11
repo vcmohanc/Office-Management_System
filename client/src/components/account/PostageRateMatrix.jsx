@@ -288,7 +288,7 @@ export default function PostageRateMatrix({ regions = [] }) {
       if (!matchesRegion) return false;
       if (!q) return true;
       const prefNameNorm = normalizeSearchString(pref.name);
-      const regNameNorm = normalizeSearchString(pref.regionName);
+      const regNameNorm = normalizeSearchString(`${pref.regionName} ${getCleanRegionName(pref.regionName)}`);
       return prefNameNorm.includes(q) || regNameNorm.includes(q) || pref.name.includes(searchQuery);
     });
   }, [flattenedPrefectures, searchQuery, selectedRegionFilter]);
@@ -850,7 +850,7 @@ export default function PostageRateMatrix({ regions = [] }) {
                     {
                       id: 'lower',
                       title: '低額優先',
-                      desc: '低い方の料金を採用します（顧客向けコスト抑制）',
+                      desc: '低い方の料金を採用します（コスト抑制）',
                       example: '¥530 vs ¥4,530 → ¥530'
                     },
                     {

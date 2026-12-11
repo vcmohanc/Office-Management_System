@@ -352,7 +352,7 @@ export default function StaffEditModal({ employee, onClose, onEditComplete, init
 
               {/* Status */}
               <div className="bg-white rounded-2xl p-5 shadow-xs border border-gray-100">
-                <SectionHead icon={CheckCircle2} label="ステータス" iconBg="bg-emerald-50" iconColor="text-emerald-600" />
+                <SectionHead icon={CheckCircle2} label="状態" iconBg="bg-emerald-50" iconColor="text-emerald-600" />
                 <Field label="オンボーディング状況">
                   <div className="grid grid-cols-3 gap-2">
                     {[['Active','アクティブ'],['Verification Pending','確認保留中'],['Missing Documents','書類未提出']].map(([val, lbl]) => (
@@ -440,7 +440,7 @@ export default function StaffEditModal({ employee, onClose, onEditComplete, init
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <Field label="ビザステータス">
+                  <Field label="ビザ状態">
                     <div className="relative">
                       <select name="visaStatus" value={formData.visaStatus || ''} onChange={handleChange} className={selectCls}>
                         <option value="">選択してください</option>

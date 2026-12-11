@@ -32,7 +32,7 @@ export default function LandingPage() {
             <span className="block text-indigo-600 mt-2">誰でも簡単に。</span>
           </h1>
           <p className="mt-3 max-w-md mx-auto text-base text-gray-500 sm:text-lg md:mt-5 md:text-xl md:max-w-3xl">
-            ワークフローを合理化し、従業員を効率的に管理し、進行中のすべてのプロジェクトを単一のダッシュボードから追跡します。
+            ワークフローを合理化し、スタッフを効率的に管理し、進行中のすべてのプロジェクトを単一のダッシュボードから追跡します。
           </p>
           <div className="mt-10 max-w-sm mx-auto sm:max-w-none sm:flex sm:justify-center">
             <div className="space-y-4 sm:space-y-0 sm:mx-auto sm:inline-grid sm:grid-cols-1 sm:gap-5">

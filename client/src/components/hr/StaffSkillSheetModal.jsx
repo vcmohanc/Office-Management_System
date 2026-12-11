@@ -57,7 +57,7 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
                   <span className="font-semibold uppercase mr-2">スタッフID:</span> #{employee._id?.slice(-6).toUpperCase()}
                 </div>
                 <div className="text-sm mt-1">
-                  <span className="font-semibold uppercase mr-2">ステータス:</span> {employee.onboardingステータス || 'アクティブ'}
+                  <span className="font-semibold uppercase mr-2">状態:</span> {employee.onboardingステータス || 'アクティブ'}
                 </div>
               </div>
             </div>
@@ -104,7 +104,7 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
                 <tr>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">入社区分</td>
                   <td className="border border-gray-300 p-2 w-1/4">{employee.joiningType || '—'}</td>
-                  <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">ビザステータス</td>
+                  <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">ビザ状態</td>
                   <td className="border border-gray-300 p-2 w-1/4">{employee.visaステータス || '—'}</td>
                 </tr>
                 <tr>

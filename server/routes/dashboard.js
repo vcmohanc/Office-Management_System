@@ -200,8 +200,11 @@ router.get('/account', verifyToken, requireRole('admin', 'account'), async (req,
       activeAdvancesMoM = 100;
     }
 
-    const pendingCases = allRecords
-      .filter(c => !completedStatuses.includes(c.status) && !['APPROVED_FOR_PAYMENT', 'Approve for Payment', '支払承認', '承認済 for Payment'].includes(c.status))
+    // 承認待ち（まだ承認も完了もしていない案件）。件数はホームのカードに出す
+    const awaitingApproval = allRecords
+      .filter(c => !completedStatuses.includes(c.status) && !['APPROVED_FOR_PAYMENT', 'Approve for Payment', '支払承認', '承認済 for Payment'].includes(c.status));
+    const pendingApprovalCount = awaitingApproval.length;
+    const pendingCases = awaitingApproval
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
       .slice(0, 10)
       .map(c => {
@@ -222,6 +225,7 @@ router.get('/account', verifyToken, requireRole('admin', 'account'), async (req,
     res.json({
       totalActiveAdvances,
       pendingSettlements,
+      pendingApprovalCount,
       recoveredThisPeriod,
       overallRecoveryRate,
       activeAdvancesMoM,

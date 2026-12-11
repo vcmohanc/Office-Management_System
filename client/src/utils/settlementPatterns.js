@@ -25,12 +25,12 @@ export const PATTERN_CONFIG = [
   },
   {
     id: 'PTN-3',
-    flowTitle: 'クライアント（農家） → VC',
+    flowTitle: 'クライアント → VC',
     flowTitleEn: 'Client → VC Fund',
     advancer: 'VC Fund',
     bearer: 'Farm',
     advancerJP: 'VC',
-    bearerJP: 'クライアント（農家）',
+    bearerJP: 'クライアント',
     flowType: 'Collect', // inflow to fund
     flowTypeLabel: '回収',
     expenseTypes: ['備品', 'WIFI']
@@ -49,11 +49,11 @@ export const PATTERN_CONFIG = [
   },
   {
     id: 'PTN-5',
-    flowTitle: 'クライアント（農家） → サービススタッフ',
+    flowTitle: 'クライアント → サービススタッフ',
     flowTitleEn: 'Client → Service Staff',
     advancer: 'Farm',
     bearer: 'Service Staff',
-    advancerJP: 'クライアント（農家）',
+    advancerJP: 'クライアント',
     bearerJP: 'サービススタッフ',
     flowType: 'Transfer', // outside fund
     flowTypeLabel: '振替',
@@ -66,11 +66,11 @@ export const PARTY_JP = {
   'VC': 'VC',
   'Service Staff': 'サービススタッフ',
   'Support Staff': 'サポートスタッフ',
-  'Farm': 'クライアント（農家）',
-  'ファーム': 'クライアント（農家）',
-  'クライアント': 'クライアント（農家）',
-  'Host Company': 'ホスト企業・クライアント',
-  'Dispatch destination: Farm': 'クライアント（農家）',
+  'Farm': 'クライアント',
+  'ファーム': 'クライアント',
+  'クライアント': 'クライアント',
+  'Host Company': 'クライアント',
+  'Dispatch destination: Farm': 'クライアント',
   'Office': 'オフィス',
   'Staff': 'スタッフ'
 };

@@ -23,13 +23,12 @@ import {
   isFarmParty,
 } from '../../utils/expenseRules.js';
 import { getDirection, calculateInstallments } from '../../utils/paymentUtils.js';
-import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, Landmark, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
+import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ExpenseTypeExtraFields from '../common/ExpenseTypeExtraFields.jsx';
 import CasePartyFields from '../common/CasePartyFields.jsx';
 import { resolveCaseParties, targetCategoryLabel } from '../../utils/caseParties.js';
 import InstallmentRequestFields from '../common/InstallmentRequestFields.jsx';
-import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { 
   lookupPostalRate, 
   lookupTravelRate, 
@@ -85,15 +84,15 @@ export default function NewCase() {
   const [includeBalance, setIncludeBalance] = useState(false);
   const [installmentRequested, setInstallmentRequested] = useState(false);
   const [installmentMemo, setInstallmentMemo] = useState('');
-  const [settlementMethod, setSettlementMethod] = useState('給与加算');
+  const settlementMethod = '給与加算'; // 精算の方法・時期は処理一覧で経理が決める（登録時は入れない）
   const [recoveryPlan, setRecoveryPlan] = useState('給与控除（3ヶ月）');
-  const [expectedSettlementDate, setExpectedSettlementDate] = useState('');
+  const expectedSettlementDate = '';
   const [collectionMethod, setCollectionMethod] = useState('方法を選択');
   const [collectionStartMonth, setCollectionStartMonth] = useState('');
   
   // New payment states
-  const [payrollMonth, setPayrollMonth] = useState('');
-  const [settlementNote, setSettlementNote] = useState('');
+  const payrollMonth = '';
+  const settlementNote = '';
   const [installmentCount, setInstallmentCount] = useState(1);
   const [laborConsent, setLaborConsent] = useState(false);
   useEffect(() => {
@@ -497,8 +496,8 @@ export default function NewCase() {
           target_name: parties.targetName,
           additional_fields: buildAdditionalFieldValues(getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).additionalFields, caseItem.additionalValues),
           occurrence_date: caseItem.occurrenceDate || null,
-          expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
-          expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
+          expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || caseItem.occurrenceDate || new Date().toISOString(),
+          expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || caseItem.occurrenceDate || new Date().toISOString(),
           sender: caseItem.sender || "",
           recipient: caseItem.recipient || caseItem.postageTo || '',
           departure: caseItem.departure || '',
@@ -574,7 +573,6 @@ export default function NewCase() {
       setPartnerSearch('');
       setPartnerAutoFilled(false);
       setUnsettledBalance(0);
-      setExpectedSettlementDate('');
       setCollectionStartMonth('');
     } catch (error) {
       console.error("Error submitting cases:", error);
@@ -641,12 +639,6 @@ export default function NewCase() {
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.dateUsed || ''} onChange={(e) => updateCase(index, 'dateUsed', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-            <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">交通手段</label>
               <select value={caseItem.transportMethod || ''} onChange={(e) => updateCase(index, 'transportMethod', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm text-gray-600">
                 <option value="">手段を選択...</option>
@@ -681,12 +673,6 @@ export default function NewCase() {
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">受診日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.consultationDate || ''} onChange={(e) => updateCase(index, 'consultationDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-            <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">診察料</label>
               <input type="number" value={caseItem.consultationFee || 0} onChange={(e) => updateCase(index, 'consultationFee', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
             </div>
@@ -707,12 +693,6 @@ export default function NewCase() {
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">数量</label>
               <input type="number" value={caseItem.quantity || 1} onChange={(e) => updateCase(index, 'quantity', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
             </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">購入日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.purchaseDate || ''} onChange={(e) => updateCase(index, 'purchaseDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
             <div className="col-span-1 sm:col-span-2 md:col-span-3">
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">破損、故障、不足などの理由</label>
               <textarea value={caseItem.damageReason || ''} onChange={(e) => updateCase(index, 'damageReason', e.target.value)} placeholder="理由を入力" rows="3" className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm"></textarea>
@@ -722,18 +702,6 @@ export default function NewCase() {
       case 'Wifi':
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">クライアント</label>
-              <select value={caseItem.hostCompany || ''} onChange={(e) => updateCase(index, 'hostCompany', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm bg-white text-gray-700">
-                <option value="">クライアントを選択（取引先）</option>
-                {caseItem.hostCompany && !partners.some(p => p.partner_name === caseItem.hostCompany) && (
-                  <option value={caseItem.hostCompany}>{caseItem.hostCompany}</option>
-                )}
-                {partners.map((p) => (
-                  <option key={p._id} value={p.partner_name}>{p.partner_name}</option>
-                ))}
-              </select>
-            </div>
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用開始日</label>
               <div className="relative">
@@ -794,20 +762,20 @@ export default function NewCase() {
 
       {newCaseStep === 1 && (
         <>
-          {/* 案件カテゴリ Section */}
+          {/* 案件 Section */}
           {cases.map((caseItem, index) => (
             <div key={index} className="bg-white border border-gray-200 rounded-lg mb-6 shadow-xs">
               <div className="p-4 sm:p-6">
                 <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
                   <div className="flex items-center text-[#162D50] font-bold text-base sm:text-lg">
                     <Box className="w-4 h-4 sm:w-5 sm:h-5 mr-2 shrink-0" />
-                    <span>案件カテゴリ {cases.length > 1 && `#${index + 1}`}</span>
+                    <span>案件 {cases.length > 1 && `#${index + 1}`}</span>
                   </div>
                   {cases.length > 1 && (
                     <button 
                       onClick={() => removeCase(index)}
                       className="text-red-500 hover:text-red-700 text-xs sm:text-sm font-medium flex items-center transition-colors cursor-pointer">
-                      案件カテゴリを削除
+                      案件を削除
                     </button>
                   )}
                 </div>
@@ -1228,7 +1196,7 @@ export default function NewCase() {
                 {cases.length > 1 && (
                   <div className="flex items-center text-[#162D50] font-bold text-base sm:text-lg mb-4">
                     <FileText className="w-4 h-4 mr-2 shrink-0" />
-                    <span>案件カテゴリ #{index + 1} の請求書/領収書・備考</span>
+                    <span>案件 #{index + 1} の請求書/領収書・備考</span>
                   </div>
                 )}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
@@ -1307,24 +1275,24 @@ export default function NewCase() {
                   const typeSettings = getExpenseTypeSettings(c.expenseType, options.ExpenseType);
                   const amountMissing = c.expense金額 === '' || c.expense金額 === null || c.expense金額 === undefined || Number(c.expense金額) <= 0;
                   if (!c.expenseType || c.expenseType === '種類を選択' || !c.advancerCategory || c.advancerCategory === 'カテゴリを選択' || !c.bearingParty || c.bearingParty === '負担先を選択' || (typeSettings.amountRequired && amountMissing) || Number(c.expense金額) < 0) {
-                    toast.error(`案件カテゴリ #${i+1} の必要な項目をすべて入力してください。`);
+                    toast.error(`案件 #${i+1} の必要な項目をすべて入力してください。`);
                     return;
                   }
                   if (!determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType)) {
-                    toast.error(`案件カテゴリ #${i+1}：この立替者と費用負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
+                    toast.error(`案件 #${i+1}：この立替者と費用負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
                     return;
                   }
                   if (!c.occurrenceDate) {
-                    toast.error(`案件カテゴリ #${i+1} の発生日を入力してください。`);
+                    toast.error(`案件 #${i+1} の発生日を入力してください。`);
                     return;
                   }
                   const missingField = findMissingRequiredField(typeSettings.additionalFields, c.additionalValues);
                   if (missingField) {
-                    toast.error(`案件カテゴリ #${i+1} の「${missingField}」を入力してください。`);
+                    toast.error(`案件 #${i+1} の「${missingField}」を入力してください。`);
                     return;
                   }
                   if (typeSettings.requireReceipt && (!c.receipts || c.receipts.length === 0)) {
-                    toast.error(`案件カテゴリ #${i+1} の請求書または領収書をアップロードしてください（この費用種別は添付が必須です）。`);
+                    toast.error(`案件 #${i+1} の請求書または領収書をアップロードしてください（この費用種別は添付が必須です）。`);
                     return;
                   }
                 }
@@ -1399,56 +1367,6 @@ export default function NewCase() {
             onMemoChange={setInstallmentMemo}
           />
 
-          {/* Conditional Sections Based on Direction */}
-          {direction === 'ADD' && (
-            <div className="bg-white border border-gray-200 rounded-lg shadow-xs mt-6">
-              <div className="p-4 sm:p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div className="flex items-center text-[#162D50] font-bold text-sm sm:text-base">
-                    <Landmark className="w-4 h-4 mr-2 shrink-0" />
-                    <span>立替者への精算</span>
-                  </div>
-                  <span className="self-start sm:self-auto bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-1 rounded border border-blue-400">
-                    給与上乗せ（立替者へ給与で精算）
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">精算方法 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <select value={settlementMethod} onChange={e => setSettlementMethod(e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-600 appearance-none text-sm">
-                        {PAYMENT_METHODS.map(m => (
-                          <option key={m.value} value={m.value}>{m.label}</option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">給与反映月 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <input type="month" value={payrollMonth} onChange={e => setPayrollMonth(e.target.value)} min={new Date().toISOString().slice(0, 7)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">精算予定日 <span className="text-red-500">*</span></label>
-                    <div className="relative">
-                      <input type="date" value={expectedSettlementDate} onChange={e => setExpectedSettlementDate(e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">備考</label>
-                    <div className="relative">
-                      <input type="text" value={settlementNote} onChange={e => setSettlementNote(e.target.value)} placeholder="任意のメモを入力" className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-
-          {/* Navigation Buttons for Step 2 */}
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 sm:space-x-4 mt-6">
             <button 
               onClick={() => setNewCaseStep(1)}
@@ -1457,22 +1375,13 @@ export default function NewCase() {
             </button>
             <button 
               onClick={() => {
-                if (direction === 'ADD') {
-                  if (!payrollMonth || !expectedSettlementDate) {
-                    toast.error('必須項目をすべて入力してください。');
-                    return;
-                  }
-                }
                 // 回収方法・分割回数・回収開始月 (DEDUCT) are set later by 経理部, not at registration.
 
                 if (staffInfo.visaAvailableTime) {
                   const visaDate = new Date(staffInfo.visaAvailableTime);
                   let isVisaInvalid = false;
 
-                  if (direction === 'ADD') {
-                    const expectedDate = new Date(expectedSettlementDate);
-                    if (visaDate < expectedDate) isVisaInvalid = true;
-                  } else if (collectionStartMonth) {
+                  if (collectionStartMonth) {
                     let finalPlanDate = new Date(collectionStartMonth + '-01');
                     if (installmentCount > 1) {
                       finalPlanDate.setMonth(finalPlanDate.getMonth() + installmentCount - 1);
@@ -1489,7 +1398,7 @@ export default function NewCase() {
 
                 setNewCaseStep(3);
               }}
-              className={`w-full sm:w-auto justify-center px-8 py-3 rounded-md font-bold text-sm flex items-center transition-colors shadow-xs cursor-pointer ${(direction === 'ADD' && (!payrollMonth || !expectedSettlementDate)) ?'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-[#0A192F] text-white hover:bg-[#162D50]'}`}
+              className={`w-full sm:w-auto justify-center px-8 py-3 rounded-md font-bold text-sm flex items-center transition-colors shadow-xs cursor-pointer bg-[#0A192F] text-white hover:bg-[#162D50]`}
             >
               次へ <ArrowRight className="w-4 h-4 ml-2" />
             </button>
@@ -1608,22 +1517,9 @@ export default function NewCase() {
                     <span className="text-blue-200">支払い方向</span>
                     <span className="font-medium">{direction === 'ADD' ? '給与上乗せ' : direction === 'DEDUCT' ? '給与天引き' : '給与処理なし'}</span>
                   </div>
-                  {direction === 'ADD' ? (
-                    <>
-                      <div className="flex justify-between items-center">
-                        <span className="text-blue-200">給与反映月</span>
-                        <span className="font-medium">{payrollMonth}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-blue-200">精算予定日</span>
-                        <span className="font-medium">{expectedSettlementDate}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <p className="text-blue-200 text-xs leading-relaxed">
-                      回収方法・分割回数・回収開始月は、登録後に経理部で設定します。
-                    </p>
-                  )}
+                  <p className="text-blue-200 text-xs leading-relaxed">
+                    精算・回収の方法と時期は、登録後に経理部が処理一覧で決めます。
+                  </p>
                   <div className="flex justify-between items-center">
                     <span className="text-blue-200">分割希望</span>
                     <span className="font-medium">{installmentRequested ? 'あり' : 'なし'}</span>

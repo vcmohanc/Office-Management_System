@@ -18,7 +18,8 @@ import {
   loadRegions, 
   saveRegions, 
   INITIAL_JAPAN_REGIONS, 
-  filterRegions 
+  filterRegions,
+  getCleanRegionName
 } from '../../utils/regionHelper.js';
 
 export default function JapaneseRegionManagement({ regions: propRegions, onRegionsChange }) {
@@ -313,7 +314,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
           className="w-full border-collapse" 
           style={{ border: '1px solid #b8b3a8' }}
         >
-          <thead>
+          <thead className="whitespace-nowrap">
             <tr style={{ backgroundColor: '#f8f9fa' }}>
               <th 
                 className="py-3.5 px-4 text-center text-sm font-bold text-gray-900 tracking-wide"
@@ -373,16 +374,16 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                         style={{ border: '1px solid #b8b3a8' }}
                       >
                         <div className="flex flex-col items-center justify-center gap-2">
-                          <span className="text-base font-bold text-gray-900">{region.name}</span>
+                          <span className="text-base font-bold text-gray-900">{getCleanRegionName(region.name)}</span>
                           <div className="flex items-center gap-2">
                             <button
-                              onClick={() => setAddPrefectureTarget({ regId: region.id, regName: region.name })}
+                              onClick={() => setAddPrefectureTarget({ regId: region.id, regName: getCleanRegionName(region.name) })}
                               className="px-2 py-1 text-xs bg-green-50 text-green-700 hover:bg-green-100 rounded border border-green-300 font-medium transition-colors"
                             >
                               + 都道府県追加
                             </button>
                             <button
-                              onClick={() => handleDeleteRegion(region.id, region.name, 0)}
+                              onClick={() => handleDeleteRegion(region.id, getCleanRegionName(region.name), 0)}
                               className="p-1 text-red-500 hover:text-red-700 rounded hover:bg-red-50"
                               title="地域を削除"
                             >
@@ -460,7 +461,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                             ) : (
                               <div className="flex items-center justify-center gap-1.5 group">
                                 <span className="text-base font-bold text-gray-900 tracking-wide">
-                                  {region.name}
+                                  {getCleanRegionName(region.name)}
                                 </span>
                                 <button
                                   onClick={() => setEditingRegion({ regId: region.id, name: region.name })}
@@ -475,7 +476,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                             {/* Region Action Controls */}
                             <div className="flex items-center gap-2 pt-1">
                               <button
-                                onClick={() => setAddPrefectureTarget({ regId: region.id, regName: region.name })}
+                                onClick={() => setAddPrefectureTarget({ regId: region.id, regName: getCleanRegionName(region.name) })}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#162D50] bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded transition-colors shadow-xs"
                                 title="この地域に都道府県を追加"
                               >
@@ -484,7 +485,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                               </button>
 
                               <button
-                                onClick={() => handleDeleteRegion(region.id, region.name, (region.prefectures || []).length)}
+                                onClick={() => handleDeleteRegion(region.id, getCleanRegionName(region.name), (region.prefectures || []).length)}
                                 className="p-1 text-gray-400 hover:text-red-600 rounded hover:bg-red-50 transition-colors"
                                 title="地域全体を削除"
                               >

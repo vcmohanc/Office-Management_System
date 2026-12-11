@@ -1,4 +1,4 @@
-// ステータス・操作履歴の表示名（設計：docs/処理側_設計案.md §2, §4）
+// 状態・操作履歴の表示名（設計：docs/処理側_設計案.md §2, §4）
 
 export const STATUS_LABELS = {
   Pending: '申請中',
@@ -36,7 +36,7 @@ export const AUDIT_ACTION_LABELS = {
   RETURN: '差戻し',
   REJECT: '却下',
   APPROVE: '承認',
-  STATUS_CHANGE: 'ステータス変更',
+  STATUS_CHANGE: '状態変更',
   HOLD: '保留',
   RESUME: '保留解除',
   SETTLEMENT: '精算処理',
@@ -48,7 +48,7 @@ export const AUDIT_ACTION_LABELS = {
 export const getAuditActionLabel = (action) => AUDIT_ACTION_LABELS[action] || action;
 
 const AUDIT_FIELD_LABELS = {
-  status: 'ステータス',
+  status: '状態',
   expense_amount: '処理金額',
   actual_amount: '実費',
   limit_amount: '上限',
@@ -82,7 +82,7 @@ const AUDIT_FIELD_LABELS = {
   resignation: '退職時の天引き',
   // 派遣先請求・控除（1-12）の項目
   partnerId: '派遣先ID',
-  partnerName: 'クライアント（農家）',
+  partnerName: 'クライアント',
   invoiceMonth: '対象請求月',
   staffId: 'スタッフID',
   staffName: '対象スタッフ',

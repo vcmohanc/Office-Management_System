@@ -5,6 +5,7 @@ import { apiFetch } from '../../utils/apiFetch.js';
 import toast from 'react-hot-toast';
 import { targetCategoryLabel } from '../../utils/caseParties.js';
 import { cancelRecord, holdRecord, resumeRecord, effectiveStatus, CANCELLED, ON_HOLD } from '../../utils/recordActions.js';
+import { getStatusLabel } from '../../utils/recordStatus.js';
 import LifecycleNotice from '../common/LifecycleNotice.jsx';
 import RecordProcessingPanel from '../common/RecordProcessingPanel.jsx';
 import { canDo } from '../../utils/permissions.js';
@@ -13,23 +14,9 @@ import {
   normalizeOptionValue, 
   sortExpenseTypes, 
   isHostCompanyPairing, 
-  isFarmParty,
   getAvailableCollectionMethods,
   TYPE_DETAIL_LABELS
 } from '../../utils/expenseRules.js';
-
-const getCaseTargetTab = (c) => {
-  if (!c) return 'Staff';
-  const isHost = Boolean(
-    c.isHostCompanyCase ||
-    c.case_type === 'Host Company Case' ||
-    isHostCompanyPairing(c.advancer_category || c.advancerCategory, c.bearing_party || c.bearingParty) ||
-    isFarmParty(c.advancer_category || c.advancerCategory) ||
-    isFarmParty(c.bearing_party || c.bearingParty)
-  );
-  if (isHost) return 'Host Company';
-  return 'Staff';
-};
 
 export default function CaseList({ setActiveTab: onNavigate }) {
   const user = JSON.parse(localStorage.getItem('user')) || { role: 'admin', username: 'admin' };
@@ -143,7 +130,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     return 'Staff';
   });
 
-  const [statusFilter, setStatusFilter] = useState('すべてのステータス');
+  const [statusFilter, setStatusFilter] = useState('すべての状態');
   const [processingRefreshKey, setProcessingRefreshKey] = useState(0);
   const [expenseTypeFilter, setExpenseTypeFilter] = useState('すべての種類');
   const [processFilter, setProcessFilter] = useState('すべての処理区分');
@@ -570,7 +557,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toast.error(data?.message || 'ステータスの更新に失敗しました');
+        toast.error(data?.message || '状態の更新に失敗しました');
         await reloadRecords();
         return null;
       }
@@ -578,7 +565,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       return res;
     } catch (err) {
       console.error('Failed to update status', err);
-      toast.error('ステータスの更新に失敗しました');
+      toast.error('状態の更新に失敗しました');
       await reloadRecords();
       return null;
     }
@@ -684,8 +671,13 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       ? (c.settlement_method || c.settlementMethod || c.collection_method || c.collectionMethod)
       : (c.collection_method || c.collectionMethod || c.settlement_method || c.settlementMethod);
     
+    // 処理区分は、立替者×費用負担先で自動判定された値（payment_process_type）をそのまま見せる。
+    // 古いデータで値がないときだけ、精算・回収の方法で代わりにする。
+    const processType = c.payment_process_type || c.payment_process_types;
     let method = '会社経費（VC負担）';
-    if (rawMethod && rawMethod !== 'Select Method' && rawMethod !== '方法を選択') {
+    if (processType) {
+      method = toJP(processType) || processType;
+    } else if (rawMethod && rawMethod !== 'Select Method' && rawMethod !== '方法を選択') {
       method = toJP(rawMethod) || rawMethod;
     }
     
@@ -717,7 +709,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       _isClaim: false,
       type: isHost ? 'Host Company Case' : (c.case_type || 'Office Case'),
       displayId: c.case_id || c.caseId || `#CAS-${(c._id || '').slice(-6).toUpperCase()}`,
-      displayDate: new Date(c.occurrence_date || c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('en-US'),
+      displayDate: new Date(c.occurrence_date || c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('ja-JP'),
       displayName: c.staffName || c.staff_name || 'N/A',
       displayTotal: c.finalTotal || c.totalExpense || c.total_expense || c.final_total_amount || 0,
       currencySymbol: c.currency === 'JPY' ? '¥' : '$',
@@ -737,7 +729,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       _isClaim: true,
       type: isHost ? 'Host Company Case' : 'Staff Case',
       displayId: c.claim_id || c.claimId || `#CLM-${(c._id || '').slice(-6).toUpperCase()}`,
-      displayDate: new Date(c.occurrence_date || c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('en-US'),
+      displayDate: new Date(c.occurrence_date || c.expensePeriodStart || c.expense_period_start || c.createdAt).toLocaleDateString('ja-JP'),
       displayName: c.fullName || c.full_name || 'N/A',
       displayTotal: c.expenseAmount || c.expense_amount || c.totalExpense金額 || c.total_expense_amount || 0,
       currencySymbol: c.currency === 'JPY' ? '¥' : '$',
@@ -755,7 +747,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     if (['RESUBMITTED', '再提出済み'].includes(status)) return '再提出済み';
     if (status === ON_HOLD) return '保留';
     if (status === CANCELLED) return '取消';
-    return status;
+    return getStatusLabel(status); // 完了・未処理など、英語のまま出さない
   };
 
   const allRecords = [...mappedCases, ...mappedClaims]
@@ -765,14 +757,14 @@ export default function CaseList({ setActiveTab: onNavigate }) {
         const reg = c.registered_by || c.registeredBy;
         return reg === user.username;
       }
-      // 保留中は保留前のステータスで判定（承認後の保留は支払画面に出る）
+      // 保留中は保留前の状態で判定（承認後の保留は支払画面に出る）
       const statusForList = c.status === CANCELLED ? (c.statusBeforeCancel || 'Pending') : effectiveStatus(c);
       return !['APPROVED_FOR_PAYMENT', 'Approve for Payment', '支払承認', '承認済 for Payment', 'Payment 保留中', '処理中', 'Processing', 'processing', 'Completed', 'completed'].includes(statusForList);
     })
     .map(c => ({ ...c, displayStatus: getDisplayStatus(c.status) }));
 
   const baseFiltered = allRecords.filter(c => {
-    const matchesStatus = statusFilter === 'すべてのステータス' || c.displayStatus === statusFilter;
+    const matchesStatus = statusFilter === 'すべての状態' || c.displayStatus === statusFilter;
     const matchesType = expenseTypeFilter === 'すべての種類' || 
       c.expense_type === expenseTypeFilter || 
       (c.expense_type || '').toLowerCase() === (expenseTypeFilter || '').toLowerCase() ||
@@ -861,7 +853,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             _isClaim: savedIsClaim,
             type: isHost ? 'Host Company Case' : (savedIsClaim ? 'Staff Case' : (found.case_type || 'Office Case')),
             displayId: savedIsClaim ? (found.claim_id || found.claimId || `#CLM-${(found._id || '').slice(-6).toUpperCase()}`) : (found.case_id || found.caseId || `#CAS-${(found._id || '').slice(-6).toUpperCase()}`),
-            displayDate: new Date(found.occurrence_date || found.expensePeriodStart || found.expense_period_start || found.createdAt).toLocaleDateString('en-US'),
+            displayDate: new Date(found.occurrence_date || found.expensePeriodStart || found.expense_period_start || found.createdAt).toLocaleDateString('ja-JP'),
             displayName: savedIsClaim ? (found.fullName || found.full_name || 'N/A') : (found.staffName || found.staff_name || 'N/A'),
             displayTotal: savedIsClaim ? (found.expenseAmount || found.expense_amount || found.totalExpense金額 || found.total_expense_amount || 0) : (found.finalTotal || found.totalExpense || found.total_expense || found.final_total_amount || 0),
             currencySymbol: found.currency === 'JPY' ? '¥' : '$',
@@ -877,7 +869,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-12 space-y-6 pb-10">
-      <h2 className="text-2xl font-bold text-[#162D50] mb-4">案件一覧</h2>
+      <h2 className="text-2xl font-bold text-[#162D50] mb-4">{user.role === 'support' ? '案件一覧' : '内容確認'}</h2>
       
       {/* Top Tabs */}
       <div className="bg-[#F2F4F7] p-1 rounded-md flex space-x-1 mb-4 border border-gray-200">
@@ -917,10 +909,10 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           </div>
         </div>
         <div className="w-full sm:w-44">
-          <label className="block text-xs font-bold text-gray-600 mb-1">ステータス</label>
+          <label className="block text-xs font-bold text-gray-600 mb-1">状態</label>
           <div className="relative">
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
-              <option value="すべてのステータス">すべてのステータス</option>
+              <option value="すべての状態">すべての状態</option>
               {['申請中', '却下', '差戻し', '再提出済み', '保留', '取消'].map(status => (
                 <option key={status} value={status}>{status}</option>
               ))}
@@ -962,8 +954,8 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             <input type="date" value={dateFilterEnd} onChange={e => setDateFilterEnd(e.target.value)} className="w-full px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
           </div>
         </div>
-        {(searchQuery || dateFilterStart || dateFilterEnd || statusFilter !== 'すべてのステータス' || expenseTypeFilter !== 'すべての種類' || processFilter !== 'すべての処理区分') && (
-          <button onClick={() => { setSearchQuery(''); setDateFilterStart(''); setDateFilterEnd(''); setStatusFilter('すべてのステータス'); setExpenseTypeFilter('すべての種類'); setProcessFilter('すべての処理区分'); }} className="w-full sm:w-auto bg-gray-100 text-gray-700 px-4 py-2 rounded-md text-sm font-bold hover:bg-gray-200 transition-colors whitespace-nowrap h-[38px]">
+        {(searchQuery || dateFilterStart || dateFilterEnd || statusFilter !== 'すべての状態' || expenseTypeFilter !== 'すべての種類' || processFilter !== 'すべての処理区分') && (
+          <button onClick={() => { setSearchQuery(''); setDateFilterStart(''); setDateFilterEnd(''); setStatusFilter('すべての状態'); setExpenseTypeFilter('すべての種類'); setProcessFilter('すべての処理区分'); }} className="w-full sm:w-auto bg-gray-100 text-gray-700 px-4 py-2 rounded-md text-sm font-bold hover:bg-gray-200 transition-colors whitespace-nowrap h-[38px]">
             クリア
           </button>
         )}
@@ -1030,7 +1022,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
       {/* Data Table — Desktop */}
       <div className="hidden sm:block bg-white border border-gray-200 rounded-md overflow-hidden overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead>
+          <thead className="whitespace-nowrap">
             <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-600">
               <th className="py-3 px-6">ケースID</th>
               <th className="py-3 px-6">発生日</th>
@@ -1038,7 +1030,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               <th className="py-3 px-6">費用種別</th>
               <th className="py-3 px-6">合計金額</th>
               <th className="py-3 px-6">処理区分</th>
-              <th className="py-3 px-6">ステータス</th>
+              <th className="py-3 px-6">状態</th>
               <th className="py-3 px-6">アクション</th>
             </tr>
           </thead>
@@ -1604,15 +1596,12 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                 </button>
                 <button 
                   onClick={async () => {
-                    const targetTab = getCaseTargetTab(selectedCase);
-                    try {
-                      sessionStorage.setItem('activePaymentTab', targetTab);
-                    } catch (_) {}
                     const approved = await handleUpdateStatus('APPROVED_FOR_PAYMENT');
                     if (!approved) return;
                     toast.success('支払承認を完了しました');
-                    if (typeof onNavigate === 'function') {
-                      onNavigate('Paid Status');
+                    // 承認後の精算・回収は処理一覧で行う
+                    if (typeof onNavigate === 'function' && canDo('VIEW_PROCESSING')) {
+                      onNavigate('Processing List');
                     }
                   }}
                   className="bg-[#0A192F] text-white px-6 py-2 rounded-md font-bold hover:bg-[#162D50] shadow-sm"

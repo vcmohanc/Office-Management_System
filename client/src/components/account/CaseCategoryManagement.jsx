@@ -89,9 +89,9 @@ const PAYMENT_METHOD_LABELS = {
   '給与加算': { label: '給与加算', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   '給与振込': { label: '給与控除', color: 'bg-rose-50 text-rose-700 border-rose-200' },
   '給与控除': { label: '給与控除', color: 'bg-rose-50 text-rose-700 border-rose-200' },
-  '請求書発行・顧客へ請求': { label: '顧客請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  '顧客へ請求': { label: '顧客請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  '顧客請求': { label: '顧客請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  '請求書発行・顧客へ請求': { label: '派遣先へ請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  '顧客へ請求': { label: '派遣先へ請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+  '顧客請求': { label: '派遣先へ請求', color: 'bg-blue-50 text-blue-700 border-blue-200' },
   '本人へ振込・銀行振込': { label: '銀行振込', color: 'bg-purple-50 text-purple-700 border-purple-200' },
   '本人へ振込': { label: '銀行振込', color: 'bg-purple-50 text-purple-700 border-purple-200' },
   '銀行振込': { label: '銀行振込', color: 'bg-purple-50 text-purple-700 border-purple-200' }
@@ -152,7 +152,7 @@ export default function CaseCategoryManagement() {
         const data = await res.json();
         setOptions(Array.isArray(data) ? data : []);
       } else {
-        toast.error('案件カテゴリ項目の取得に失敗しました');
+        toast.error('費用種別・処理ルールの取得に失敗しました');
       }
     } catch (err) {
       console.error('Error fetching options:', err);
@@ -279,7 +279,7 @@ export default function CaseCategoryManagement() {
       subTab === 'paymentTypes' ? 'PaymentType' : 'ExpenseType'
     );
     setFormType(resolvedType);
-    setFormLabel(item.label || '');
+    setFormLabel(toJP(item.label) || item.label || ''); // 英語で保存された名前も日本語で見せる（コードの値は変えない）
     setFormValue(item.value || '');
     setIsCustomLabelInput(true);
     
@@ -579,7 +579,7 @@ export default function CaseCategoryManagement() {
               <div className="p-2 bg-[#162D50] text-white rounded-lg shadow-xs">
                 <Box className="w-5 h-5" />
               </div>
-              <h2 className="text-xl font-bold text-[#162D50]">案件カテゴリ管理</h2>
+              <h2 className="text-xl font-bold text-[#162D50]">費用種別・処理ルール管理</h2>
               <span className="text-xs bg-blue-100 text-[#162D50] font-semibold px-2.5 py-0.5 rounded-full border border-blue-200">
                 経費設定
               </span>
@@ -749,7 +749,7 @@ export default function CaseCategoryManagement() {
         {subTab === 'expenseTypes' && (
           <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
+              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold whitespace-nowrap">
                 <tr>
                   <th className="py-3 px-4">表示名（日本語）</th>
                   <th className="py-3 px-4">システムコード</th>
@@ -870,7 +870,7 @@ export default function CaseCategoryManagement() {
         {subTab === 'advancers' && (
           <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
+              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold whitespace-nowrap">
                 <tr>
                   <th className="py-3 px-4">立替者区分表示名（日本語）</th>
                   <th className="py-3 px-4">システムコード</th>
@@ -928,7 +928,7 @@ export default function CaseCategoryManagement() {
         {subTab === 'bearers' && (
           <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
+              <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold whitespace-nowrap">
                 <tr>
                   <th className="py-3 px-4">費用負担先区分表示名（日本語）</th>
                   <th className="py-3 px-4">システムコード</th>
@@ -987,7 +987,7 @@ export default function CaseCategoryManagement() {
           <div className="space-y-4">
             <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
               <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
+                <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold whitespace-nowrap">
                   <tr>
                     <th className="py-3 px-4">表示名（日本語）</th>
                     <th className="py-3 px-4">立替者</th>
@@ -1216,7 +1216,7 @@ export default function CaseCategoryManagement() {
                         有効（登録画面に表示する）
                       </label>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                        チェックを外すと、新規案件・スタッフ経費精算の費用種別の選択肢に出なくなります。登録済みの案件はそのまま残ります。
+                        チェックを外すと、新規登録・スタッフ経費精算の費用種別の選択肢に出なくなります。登録済みの案件はそのまま残ります。
                       </p>
                     </div>
                   </div>
@@ -1254,7 +1254,7 @@ export default function CaseCategoryManagement() {
                       <option value="ログインユーザー">ログインユーザー（VC側の立替）</option>
                       <option value="社内ユーザー">社内ユーザー（本人の立替）</option>
                       <option value="サービススタッフ">サービススタッフ</option>
-                      <option value="農家">クライアント（農家）</option>
+                      <option value="農家">クライアント</option>
                       <option value="VC">法人（VC）</option>
                       <option value="案件ごとに選択">案件ごとに選択</option>
                     </select>
@@ -1273,7 +1273,7 @@ export default function CaseCategoryManagement() {
                       <option value="ログインユーザー">ログインユーザー</option>
                       <option value="社内ユーザー">社内ユーザー</option>
                       <option value="サービススタッフ">サービススタッフ</option>
-                      <option value="農家">クライアント（農家）</option>
+                      <option value="農家">クライアント</option>
                       <option value="VC">法人（VC）</option>
                     </select>
                   </div>
@@ -1344,7 +1344,7 @@ export default function CaseCategoryManagement() {
                           onChange={(e) => toggleBearerType('Farm', e.target.checked)}
                           className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500"
                         />
-                        <span className="text-gray-700">クライアント（農家）</span>
+                        <span className="text-gray-700">クライアント</span>
                       </label>
 
                       <label className="flex items-center space-x-1 cursor-pointer">

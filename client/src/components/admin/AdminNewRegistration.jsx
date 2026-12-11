@@ -108,7 +108,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
     }
 
     if (formData.role === 'support' && selectedPartners.length === 0) {
-      setError('サポート部門のアカウントには、少なくとも1つの担当ビジネスパートナー / 支店を選択してください。');
+      setError('サポート部門のアカウントには、少なくとも1つの担当クライアント / 支店を選択してください。');
       setLoading(false);
       return;
     }
@@ -275,11 +275,11 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                     <div className="flex items-center gap-2">
                       <Briefcase className="w-5 h-5 text-[#162D50]" />
                       <label className="text-sm font-bold text-[#162D50]">
-                        担当ビジネスパートナー / 支店（必須）
+                        担当クライアント / 支店（必須）
                       </label>
                     </div>
                     <p className="text-xs text-gray-500 mt-1">
-                      このユーザーが担当するビジネスパートナー（支店・企業）を選択してください。他のユーザーが担当する案件にはアクセスできません。
+                      このユーザーが担当するクライアント（支店・企業）を選択してください。他のユーザーが担当する案件にはアクセスできません。
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -311,7 +311,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                     type="text"
                     value={partnerSearch}
                     onChange={(e) => setPartnerSearch(e.target.value)}
-                    placeholder="パートナー名・業種・支店名で検索..."
+                    placeholder="クライアント名・業種・支店名で検索..."
                     className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                   {partnerSearch && (
@@ -328,11 +328,11 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                 {/* Partner Card List */}
                 {partnersLoading ? (
                   <div className="p-8 text-center text-sm text-gray-500 bg-white rounded-lg border border-gray-200">
-                    パートナー情報を読み込み中...
+                    クライアント情報を読み込み中...
                   </div>
                 ) : filteredPartners.length === 0 ? (
                   <div className="p-8 text-center text-sm text-gray-500 bg-white rounded-lg border border-dashed border-gray-300">
-                    一致するビジネスパートナーが見つかりません。
+                    一致するクライアントが見つかりません。
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">

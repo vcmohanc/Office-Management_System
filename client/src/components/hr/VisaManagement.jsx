@@ -208,13 +208,13 @@ export default function VisaManagement() {
         <th style="text-align:center;width:36px">番号</th>
         <th>スタッフID</th>
         <th>氏名</th>
-        <th>従業員タイプ</th>
+        <th>雇用区分</th>
         <th>配属先</th>
         <th>国籍</th>
         <th>ビザ種別</th>
         <th>有効期限</th>
         <th>申請状況</th>
-        <th>ステータス</th>
+        <th>状態</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -238,7 +238,7 @@ export default function VisaManagement() {
   const handleExportCSV = () => {
     try {
       setIsSubmitting(true);
-      const headers = ["番号", "スタッフID", "氏名", "従業員タイプ", "配属先", "国籍", "ビザ種別", "有効期限", "申請状況", "ステータス"];
+      const headers = ["番号", "スタッフID", "氏名", "雇用区分", "配属先", "国籍", "ビザ種別", "有効期限", "申請状況", "状態"];
       const rows = filteredEmployees.map((employee, idx) => {
         const status = getVisaステータス(employee);
         return [
@@ -309,7 +309,7 @@ export default function VisaManagement() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="py-2 px-3 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50] bg-white text-gray-600"
           >
-            <option value="">全ての従業員タイプ</option>
+            <option value="">全ての雇用区分</option>
             {[...new Set(employees.map(e => e.staffType).filter(Boolean))].map(type => (
               <option key={type} value={type}>{type}</option>
             ))}
@@ -353,13 +353,13 @@ export default function VisaManagement() {
                 <th className="py-4 px-4 text-center w-10">番号</th>
                 <th className="py-4 px-6">スタッフID</th>
                 <th className="py-4 px-6">氏名</th>
-                <th className="py-4 px-6">従業員タイプ</th>
+                <th className="py-4 px-6">雇用区分</th>
                 <th className="py-4 px-6">配属先</th>
                 <th className="py-4 px-6">国籍</th>
                 <th className="py-4 px-6">ビザ種別</th>
                 <th className="py-4 px-6">有効期限</th>
                 <th className="py-4 px-6">申請状況</th>
-                <th className="py-4 px-6">ステータス</th>
+                <th className="py-4 px-6">状態</th>
                 <th className="py-4 px-6 text-right">操作</th>
               </tr>
             </thead>
@@ -444,7 +444,7 @@ export default function VisaManagement() {
           <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
             <div className="p-6 border-b border-gray-100 bg-[#F8F9FA] flex justify-between items-center">
               <div>
-                <h3 className="text-xl font-bold text-[#162D50]">ビザステータス更新</h3>
+                <h3 className="text-xl font-bold text-[#162D50]">ビザ状態更新</h3>
                 <p className="text-sm text-gray-500 mt-1">{selectedStaff.romajiName} さんの情報</p>
               </div>
             </div>
@@ -479,7 +479,7 @@ export default function VisaManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">新しいステータス</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">新しい状態</label>
                   <select
                     value={newVisaステータス}
                     onChange={(e) => setNewVisaステータス(e.target.value)}
@@ -492,7 +492,7 @@ export default function VisaManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">申請ステータス</label>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">申請状態</label>
                   <select
                     value={newVisaAppステータス}
                     onChange={handleAppステータスChange}

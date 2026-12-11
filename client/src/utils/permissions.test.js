@@ -38,8 +38,13 @@ test('ロールごと（今までの動きを変えない）', () => {
   for (const action of Object.keys(PERMISSIONS)) {
     if (action === 'DELETE_RECORD' || action === 'CREATE_STAFF_CLAIM') continue;
     assert.equal(can(both, action), true, `account は ${action} ができる`);
-    assert.equal(can({ role: 'admin' }, action), true);
+    // 管理者は案件の登録をしない（登録は申請者と内容確認者）。下で別に確認する
+    if (action !== 'CREATE_RECORD') assert.equal(can({ role: 'admin' }, action), true);
   }
+  assert.equal(can({ role: 'admin' }, 'CREATE_RECORD'), false);
+  assert.equal(can({ role: 'admin' }, 'CREATE_STAFF_CLAIM'), false);
+  assert.equal(can({ role: 'support' }, 'CREATE_RECORD'), true);
+  assert.equal(can({ role: 'support' }, 'CREATE_STAFF_CLAIM'), true);
   assert.equal(can({ role: 'admin' }, 'DELETE_RECORD'), true);
   assert.equal(can(both, 'DELETE_RECORD'), false);
   assert.equal(can({ role: 'support' }, 'REVIEW_RECORD'), false);

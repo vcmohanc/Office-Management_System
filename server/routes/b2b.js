@@ -98,7 +98,7 @@ router.get('/partners', requireRole('admin', 'account', 'support', 'hr'), async 
     res.json(partners);
   } catch (error) {
     console.error('Error fetching B2B partners:', error);
-    res.status(500).json({ message: 'クライアント（農家）を取得できませんでした' });
+    res.status(500).json({ message: 'クライアントを取得できませんでした' });
   }
 });
 
@@ -106,7 +106,7 @@ router.get('/partners', requireRole('admin', 'account', 'support', 'hr'), async 
 router.get('/partners/:id', requireRole('admin', 'account', 'support', 'hr'), async (req, res) => {
   try {
     const partner = await B2BPartner.findById(req.params.id);
-    if (!partner) return res.status(404).json({ message: 'パートナーが見つかりません' });
+    if (!partner) return res.status(404).json({ message: 'クライアントが見つかりません' });
     res.json(partner);
   } catch (error) {
     console.error('Error fetching B2B partner:', error);
@@ -184,7 +184,7 @@ router.put('/partners/:id', requireRole('admin', 'account'), async (req, res) =>
       { new: true, runValidators: true }
     );
 
-    if (!partner) return res.status(404).json({ message: 'パートナーが見つかりません' });
+    if (!partner) return res.status(404).json({ message: 'クライアントが見つかりません' });
     res.json(partner);
   } catch (error) {
     console.error('Error updating B2B partner:', error);
@@ -196,7 +196,7 @@ router.put('/partners/:id', requireRole('admin', 'account'), async (req, res) =>
 router.delete('/partners/:id', requireRole('admin', 'account'), async (req, res) => {
   try {
     const partner = await B2BPartner.findByIdAndDelete(req.params.id);
-    if (!partner) return res.status(404).json({ message: 'パートナーが見つかりません' });
+    if (!partner) return res.status(404).json({ message: 'クライアントが見つかりません' });
     res.json({ message: '削除しました' });
   } catch (error) {
     console.error('Error deleting B2B partner:', error);

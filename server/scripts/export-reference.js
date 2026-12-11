@@ -61,7 +61,7 @@ async function run() {
 
   // 1. Options — no cross-references
   const options = await Option.find({}).lean();
-  write('options.json', options.map(({ type, label, value }) => ({ type, label, value })));
+  write('options.json', options.map(({ type, label, value, isActive }) => (isActive === false ? { type, label, value, isActive } : { type, label, value })));
 
   // 2. Regions — no cross-references
   const regions = await Region.find({}).lean();

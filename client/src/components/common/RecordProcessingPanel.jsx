@@ -136,7 +136,7 @@ export default function RecordProcessingPanel({ record, isClaim, refreshKey }) {
         {items.length > 0 && (
           <div className="overflow-x-auto border border-gray-200 rounded-md">
             <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-xs text-gray-500">
+              <thead className="bg-gray-50 text-xs text-gray-500 whitespace-nowrap">
                 <tr>
                   <th className="px-3 py-2 text-left">処理</th>
                   <th className="px-3 py-2 text-left">方法</th>

@@ -82,11 +82,11 @@ export default function ExpenseSetup() {
     <div className="flex flex-col h-full bg-[#F8F9FA]" translate="no">
       
       {/* Top Tabs */}
-      <div className="flex space-x-2 mb-6">
+      <div className="flex space-x-2 mb-6 overflow-x-auto pb-1">
         <button
           type="button"
           onClick={() => handleTabChange('postal')}
-          className={`px-6 py-2 rounded-md font-medium transition-colors cursor-pointer ${
+          className={`px-4 sm:px-6 py-2 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'postal' 
               ? 'bg-[#162D50] text-white shadow-sm' 
               : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
@@ -97,7 +97,7 @@ export default function ExpenseSetup() {
         <button
           type="button"
           onClick={() => handleTabChange('travel')}
-          className={`px-6 py-2 rounded-md font-medium transition-colors cursor-pointer ${
+          className={`px-4 sm:px-6 py-2 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'travel' 
               ? 'bg-[#162D50] text-white shadow-sm' 
               : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
@@ -108,7 +108,7 @@ export default function ExpenseSetup() {
         <button
           type="button"
           onClick={() => handleTabChange('regions')}
-          className={`px-6 py-2 rounded-md font-medium transition-colors cursor-pointer ${
+          className={`px-4 sm:px-6 py-2 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'regions' 
               ? 'bg-[#162D50] text-white shadow-sm' 
               : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
@@ -119,13 +119,13 @@ export default function ExpenseSetup() {
         <button
           type="button"
           onClick={() => handleTabChange('categories')}
-          className={`px-6 py-2 rounded-md font-medium transition-colors cursor-pointer ${
+          className={`px-4 sm:px-6 py-2 rounded-md font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'categories' 
               ? 'bg-[#162D50] text-white shadow-sm' 
               : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
           }`}
         >
-          <span>案件カテゴリ</span>
+          <span>費用種別・処理ルール</span>
         </button>
       </div>
 

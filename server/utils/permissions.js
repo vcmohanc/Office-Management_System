@@ -21,8 +21,8 @@ export const DUTIES = {
  */
 export const PERMISSIONS = {
   VIEW_RECORDS: { label: '案件の閲覧', roles: ['admin', 'support'], duties: ['reviewer', 'payroll'] }, // support は自分の分だけ（各ルートで絞る）
-  CREATE_RECORD: { label: '新規登録', roles: ['admin', 'support'], duties: ['reviewer'] },
-  CREATE_STAFF_CLAIM: { label: 'スタッフ経費精算の申請', roles: ['admin', 'support'], duties: [] },
+  CREATE_RECORD: { label: '新規登録', roles: ['support'], duties: ['reviewer'] },
+  CREATE_STAFF_CLAIM: { label: 'スタッフ経費精算の申請', roles: ['support'], duties: [] },
   EDIT_RECORD: { label: '案件の編集', roles: ['admin', 'support'], duties: ['reviewer'] }, // support は自分の承認前の分だけ
   REVIEW_RECORD: { label: '差戻し・却下・承認', roles: ['admin'], duties: ['reviewer'] },
   HOLD_RECORD: { label: '保留・保留解除', roles: ['admin'], duties: ['reviewer', 'payroll'] },

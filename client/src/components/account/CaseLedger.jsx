@@ -14,7 +14,7 @@ import {
 import RecordProcessingPanel from '../common/RecordProcessingPanel.jsx';
 
 // 立替一覧（要件定義 1-15・1-16）・案件詳細（1-17）・CSV 3種類（1-19）。設計：docs/処理側_設計案.md §3-2〜3-4
-// 申請の確認・承認は「案件一覧」、承認後の処理の更新は「処理一覧」で行う。ここは全件を見渡して出力する画面。
+// 申請の確認・承認は「内容確認」、承認後の処理の更新は「処理一覧」で行う。ここは全件を見渡して出力する画面。
 
 const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]';
 const labelCls = 'block text-xs font-bold text-gray-600 mb-1';
@@ -54,7 +54,7 @@ function LedgerDetail({ row, onClose }) {
       <div className="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 text-sm">
         <section>
           <h4 className="text-xs font-bold text-gray-500 mb-2">基本情報</h4>
-          <Field label="ステータス">{getStatusLabel(row.status)}</Field>
+          <Field label="状態">{getStatusLabel(row.status)}</Field>
           <Field label="登録者">{row.registeredBy}</Field>
           <Field label="発生日">{dateKey(row.occurrenceDate)}</Field>
           <Field label="種別">{toJP(row.expenseType)}</Field>
@@ -68,7 +68,7 @@ function LedgerDetail({ row, onClose }) {
           <Field label="対象区分">{row.targetCategory ? targetCategoryLabel(row.targetCategory) : ''}</Field>
           <Field label="対象">{targetLabel(row)}</Field>
           <Field label="スタッフ">{row.staffName && row.staffId ? `${row.staffName}（${row.staffId}）` : (row.staffName || row.staffId)}</Field>
-          <Field label="クライアント（農家）">{row.partnerName}</Field>
+          <Field label="クライアント">{row.partnerName}</Field>
           <Field label="費用負担先">{toJP(row.bearer)}</Field>
         </section>
         <section>
@@ -97,7 +97,7 @@ function LedgerDetail({ row, onClose }) {
       <div className="px-5 pb-5">
         <RecordProcessingPanel record={{ _id: row.id, status: row.status, updatedAt: row.updatedAt }} isClaim={row.isClaim} />
         <p className="text-xs text-gray-500 mt-3">
-          申請内容の確認・承認・差戻しは「案件一覧」、承認後の精算・回収の更新は「処理一覧」で行います。
+          申請内容の確認・承認・差戻しは「内容確認」、承認後の精算・回収の更新は「処理一覧」で行います。
         </p>
       </div>
     </div>
@@ -191,7 +191,7 @@ export default function CaseLedger() {
           </div>
           <div><label className={labelCls}>立替者</label><input value={filter.payer} onChange={set('payer')} className={inputCls} /></div>
           <div><label className={labelCls}>対象スタッフ</label><input value={filter.staff} onChange={set('staff')} placeholder="名前・ID" className={inputCls} /></div>
-          <div><label className={labelCls}>対象クライアント（農家）</label><input value={filter.farm} onChange={set('farm')} className={inputCls} /></div>
+          <div><label className={labelCls}>対象クライアント</label><input value={filter.farm} onChange={set('farm')} className={inputCls} /></div>
           <div>
             <label className={labelCls}>費用負担先</label>
             <select value={filter.bearer} onChange={set('bearer')} className={inputCls}>
@@ -202,7 +202,7 @@ export default function CaseLedger() {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-gray-600">ステータス</label>
+            <label className="text-xs font-bold text-gray-600">状態</label>
             <select value={filter.status} onChange={set('status')} className="px-3 py-1.5 border border-gray-300 rounded-md text-sm">
               <option value="">すべて</option>
               {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
@@ -221,7 +221,7 @@ export default function CaseLedger() {
 
       <div className="bg-white border border-gray-200 rounded-md overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead>
+          <thead className="whitespace-nowrap">
             <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-600 whitespace-nowrap">
               <th className="py-2.5 px-3">ケースID</th>
               <th className="py-2.5 px-3">登録者</th>
@@ -234,7 +234,7 @@ export default function CaseLedger() {
               <th className="py-2.5 px-3">農家処理</th>
               <th className="py-2.5 px-3">スタッフ処理</th>
               <th className="py-2.5 px-3">添付</th>
-              <th className="py-2.5 px-3">ステータス</th>
+              <th className="py-2.5 px-3">状態</th>
               <th className="py-2.5 px-3">更新日</th>
             </tr>
           </thead>

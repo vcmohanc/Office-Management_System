@@ -146,7 +146,7 @@ export default function StaffRegistration({ setActiveTab }) {
     }
 
     if (!department) {
-      toast.error("従業員タイプを選択してください。");
+      toast.error("雇用区分を選択してください。");
       return;
     }
     
@@ -273,9 +273,9 @@ export default function StaffRegistration({ setActiveTab }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
             <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1 uppercase tracking-wider">従業員タイプ <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-gray-600 mb-1 uppercase tracking-wider">雇用区分 <span className="text-red-500">*</span></label>
               <select required className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 bg-white" value={department} onChange={(e) => setDepartment(e.target.value)}>
-                <option value="">従業員タイプを選択</option>
+                <option value="">雇用区分を選択</option>
                 <option value="派遣スタッフ">派遣スタッフ</option>
                 <option value="内勤スタッフ">内勤スタッフ</option>
               </select>
@@ -382,13 +382,13 @@ export default function StaffRegistration({ setActiveTab }) {
 
           <hr className="border-gray-200" />
 
-          {/* Visa and Employment ステータス */}
-          <h3 className="text-sm font-bold text-[#162D50] uppercase tracking-wider mb-4">ビザと雇用ステータス</h3>
+          {/* Visa and Employment 状態 */}
+          <h3 className="text-sm font-bold text-[#162D50] uppercase tracking-wider mb-4">ビザと雇用状態</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1 uppercase tracking-wider">現在のビザステータス <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-gray-600 mb-1 uppercase tracking-wider">現在のビザ状態 <span className="text-red-500">*</span></label>
               <select required name="currentVisaステータス" className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 bg-white">
-                <option value="">ビザステータスを選択</option>
+                <option value="">ビザ状態を選択</option>
                 {options.VisaStatus?.length > 0 ? options.VisaStatus.map(opt => (
                   <option key={opt._id} value={opt.value}>{opt.label}</option>
                 )) : (

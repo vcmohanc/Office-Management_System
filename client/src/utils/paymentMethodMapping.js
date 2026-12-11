@@ -10,9 +10,9 @@ export const PAYMENT_METHODS = [
   { value: '給与に加算', label: '給与加算' },
   { value: '本人へ振込', label: '銀行振込' },
   { value: '本人へ振込・銀行振込', label: '銀行振込' },
-  { value: '顧客へ請求', label: '顧客請求' },
-  { value: '請求書発行・顧客へ請求', label: '顧客請求' },
-  { value: '顧客請求', label: '顧客請求' },
+  { value: '顧客へ請求', label: '派遣先へ請求' },
+  { value: '請求書発行・顧客へ請求', label: '派遣先へ請求' },
+  { value: '顧客請求', label: '派遣先へ請求' },
 ];
 
 export const getPaymentMethodLabel = (val) => {

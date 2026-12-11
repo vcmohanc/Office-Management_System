@@ -154,20 +154,28 @@ export function saveRegions(regions) {
  */
 export const STORAGE_KEY_POSTAL_RATES = 'oms_postal_rate_matrix';
 
+// 標準の地方名の日本語表示（画面にはこちらを出す。保存されている名前は変えない）
+const REGION_NAME_JP = {
+  hokkaido: '北海道', tohoku: '東北', kanto: '関東', chubu: '中部',
+  kansai: '関西', chugoku: '中国', shikoku: '四国', kyushu: '九州', okinawa: '沖縄'
+};
+
 /**
- * Normalizes region name for clean UI display without macrons
- * e.g., 'Tōhoku' -> 'Tohoku', 'Kantō' -> 'Kanto'
+ * 地方名を画面に出す形にする。標準の地方は日本語（北海道・東北…）、それ以外は名前をそのまま。
+ * 例: 'Tōhoku' -> '東北'
  */
 export function getCleanRegionName(name = '') {
   if (!name) return '';
-  return name
+  const plain = name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ō/g, 'o')
     .replace(/Ō/g, 'O')
     .replace(/ū/g, 'u')
     .replace(/Ū/g, 'U');
+  return REGION_NAME_JP[plain.trim().toLowerCase()] || plain;
 }
+
 
 /**
  * Derives flattened list of prefectures ordered by active region groups

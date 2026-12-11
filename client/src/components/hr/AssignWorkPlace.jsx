@@ -386,20 +386,20 @@ export default function AssignWorkPlace() {
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#162D50] flex items-center justify-center"><Building2 className="w-4 h-4 text-white" /></div>
               <div>
-                <h3 className="font-bold text-[#162D50] text-sm">{translateWorkPlace(filterWorkPlace)} — 関連B2Bパートナー</h3>
-                <p className="text-xs text-gray-500 mt-0.5">{partnersLoading ? '読み込み中...' : `${matchedPartners.length}件のパートナー企業`}</p>
+                <h3 className="font-bold text-[#162D50] text-sm">{translateWorkPlace(filterWorkPlace)} — 関連クライアント</h3>
+                <p className="text-xs text-gray-500 mt-0.5">{partnersLoading ? '読み込み中...' : `${matchedPartners.length}件のクライアント`}</p>
               </div>
             </div>
           </div>
           {partnersLoading ? (
             <div className="p-6 flex items-center justify-center gap-2 text-gray-400 text-sm">
-              <div className="w-4 h-4 border-2 border-gray-300 border-t-[#162D50] rounded-full animate-spin" /> パートナー情報を読み込み中...
+              <div className="w-4 h-4 border-2 border-gray-300 border-t-[#162D50] rounded-full animate-spin" /> クライアント情報を読み込み中...
             </div>
           ) : matchedPartners.length === 0 ? (
             <div className="p-8 flex flex-col items-center justify-center text-center gap-2">
               <AlertCircle className="w-8 h-8 text-gray-300" />
-              <p className="text-sm text-gray-400 font-medium">このカテゴリに関連するB2Bパートナーが見つかりません</p>
-              <p className="text-xs text-gray-400">B2B部門でパートナーを登録してください</p>
+              <p className="text-sm text-gray-400 font-medium">このカテゴリに関連するクライアントが見つかりません</p>
+              <p className="text-xs text-gray-400">B2B部門でクライアントを登録してください</p>
             </div>
           ) : (
             <div className="p-4">
@@ -488,7 +488,7 @@ export default function AssignWorkPlace() {
                 <th className="py-4 px-6">No.</th>
                 <th className="py-4 px-6">スタッフID</th>
                 <th className="py-4 px-6">氏名</th>
-                <th className="py-4 px-6">従業員タイプ</th>
+                <th className="py-4 px-6">雇用区分</th>
                 <th className="py-4 px-6">部署</th>
                 <th className="py-4 px-6">{mainCategory === 'Office' ? 'オフィス' : '配属先'}</th>
                 <th className="py-4 px-6">配属日</th>
@@ -844,7 +844,7 @@ export default function AssignWorkPlace() {
                       <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
                         <h4 className="text-sm font-bold text-[#162D50] mb-1 flex items-center gap-2.5">
                           <span className="w-6 h-6 rounded-full bg-[#162D50] text-white text-xs flex items-center justify-center font-bold flex-shrink-0">5</span>
-                          パートナー企業（任意）
+                          クライアント（任意）
                           <span className="ml-auto flex items-center gap-2">
                             {selectedKeys.length > 0 && (
                               <span className="text-[10px] text-blue-600 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full font-bold">
@@ -857,7 +857,7 @@ export default function AssignWorkPlace() {
                           </span>
                         </h4>
                         <p className="text-[10px] text-gray-400 mb-3 ml-9">
-                          {isHaken ? '派遣スタッフ向けパートナー企業' : '内勤スタッフ向けパートナー企業'}
+                          {isHaken ? '派遣スタッフ向けクライアント' : '内勤スタッフ向けクライアント'}
                           {selectedKeys.length > 0 ? '（選択した配属先に近い順）' : '（スタッフタイプで絞り込み済み）'}
                         </p>
 
@@ -882,15 +882,15 @@ export default function AssignWorkPlace() {
                         {partnersLoading ? (
                           <div className="flex items-center justify-center gap-2 py-6 text-gray-400 text-xs">
                             <div className="w-4 h-4 border-2 border-gray-200 border-t-[#162D50] rounded-full animate-spin" />
-                            パートナー情報を読み込み中...
+                            クライアント情報を読み込み中...
                           </div>
                         ) : partnerList.length === 0 ? (
                           <div className="text-center py-6">
                             <Building2 className="w-8 h-8 mx-auto mb-2 text-gray-200" />
                             <p className="text-xs text-gray-400 font-medium">
-                              {isHaken ? '派遣スタッフ向けパートナー企業がありません' : '内勤スタッフ向けパートナー企業がありません'}
+                              {isHaken ? '派遣スタッフ向けクライアントがありません' : '内勤スタッフ向けクライアントがありません'}
                             </p>
-                            <p className="text-[10px] text-gray-300 mt-1">B2B管理画面でパートナーを登録してください</p>
+                            <p className="text-[10px] text-gray-300 mt-1">B2B管理画面でクライアントを登録してください</p>
                           </div>
                         ) : filteredList.length === 0 ? (
                           <div className="text-center py-6">
@@ -1002,7 +1002,7 @@ export default function AssignWorkPlace() {
                       </div>
                       {draftPartnerName && (
                         <div className="col-span-2">
-                          <p className="text-gray-500 mb-1">パートナー企業</p>
+                          <p className="text-gray-500 mb-1">クライアント</p>
                           <p className="font-bold text-[#162D50]">{draftPartnerName}</p>
                         </div>
                       )}
@@ -1179,7 +1179,7 @@ export default function AssignWorkPlace() {
                         )}
                         {viewStaff.assignedPartnerName && (
                           <div>
-                            <p className="text-xs text-gray-400 mb-1">担当パートナー企業</p>
+                            <p className="text-xs text-gray-400 mb-1">担当クライアント</p>
                             <p className="text-sm font-semibold text-[#162D50] flex items-center gap-1.5"><Building2 className="w-4 h-4" />{viewStaff.assignedPartnerName}</p>
                           </div>
                         )}
@@ -1211,7 +1211,7 @@ export default function AssignWorkPlace() {
                       <div className="px-4 py-3 bg-gray-50 border-b border-gray-100 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <Building2 className="w-4 h-4 text-[#162D50]" />
-                          <span className="text-xs font-bold text-[#162D50] uppercase tracking-wider">関連B2Bパートナー</span>
+                          <span className="text-xs font-bold text-[#162D50] uppercase tracking-wider">関連クライアント</span>
                         </div>
                         <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{_linkedPartners.length}社</span>
                       </div>
@@ -1223,10 +1223,10 @@ export default function AssignWorkPlace() {
                         <div className="px-4 py-6 text-center">
                           <Building2 className="w-8 h-8 mx-auto mb-2 text-gray-200" />
                           <p className="text-sm text-gray-400 font-medium">
-                            {viewStaff.assignedPartnerName ? 'パートナー情報が見つかりません' : 'パートナー企業が未設定です'}
+                            {viewStaff.assignedPartnerName ? 'クライアント情報が見つかりません' : 'クライアントが未設定です'}
                           </p>
                           {!viewStaff.assignedPartnerName && (
-                            <p className="text-xs text-gray-400 mt-1">配属確定時にパートナー企業を選択できます</p>
+                            <p className="text-xs text-gray-400 mt-1">配属確定時にクライアントを選択できます</p>
                           )}
                         </div>
                       ) : (

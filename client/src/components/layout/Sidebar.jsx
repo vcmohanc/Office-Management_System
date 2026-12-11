@@ -14,8 +14,6 @@ import {
   ListTodo,
   ClipboardCheck,
   TableProperties,
-  CreditCard,
-  Banknote,
   Plane,
   UserMinus,
   List,
@@ -45,12 +43,11 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
       label: '経理部門',
       icon: Building2,
       subItems: [
-        { name: 'New Case', label: '新規案件', icon: FilePlus, permission: 'CREATE_RECORD' },
-        { name: 'Case List', label: '案件一覧', icon: ListTodo },
-        { name: 'Case Ledger', label: '立替一覧', icon: TableProperties, permission: 'VIEW_PROCESSING' },
+        // 仕事の順：登録 → 内容確認（承認） → 処理（精算・回収） → 全件を見る・CSV
+        { name: 'New Case', label: '新規登録', icon: FilePlus, permission: 'CREATE_RECORD' },
+        { name: 'Case List', label: '内容確認', icon: ListTodo },
         { name: 'Processing List', label: '処理一覧', icon: ClipboardCheck, permission: 'VIEW_PROCESSING' },
-        { name: 'Paid Status', label: '支払台帳', icon: Banknote },
-        { name: 'Payment Entry', label: '支払済請求書一覧', icon: CreditCard }
+        { name: 'Case Ledger', label: '立替一覧', icon: TableProperties, permission: 'VIEW_PROCESSING' }
       ]
     },
     { 
@@ -77,7 +74,7 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
       label: 'サポート部門',
       icon: LifeBuoy,
       subItems: [
-        { name: 'Staff Claim Request', label: 'スタッフ経費精算', icon: FileText },
+        { name: 'Staff Claim Request', label: 'スタッフ経費精算', icon: FileText, permission: 'CREATE_STAFF_CLAIM' },
         { name: 'Case List', label: '案件一覧', icon: ClipboardList }
       ]
     },

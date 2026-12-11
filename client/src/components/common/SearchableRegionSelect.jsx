@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { MapPin, ChevronDown, X, Check, Search } from 'lucide-react';
-import { flattenPrefectures, loadRegions, normalizeSearchString } from '../../utils/regionHelper.js';
+import { flattenPrefectures, loadRegions, normalizeSearchString, getCleanRegionName } from '../../utils/regionHelper.js';
 
 /**
  * Dynamic Searchable Combobox/Select for Regions & Prefectures
@@ -82,7 +82,7 @@ export default function SearchableRegionSelect({
           label: p.name,
           value: p.name,
           type: 'prefecture',
-          sub: p.regionName || '都道府県'
+          sub: getCleanRegionName(p.regionName) || '都道府県'
         });
       }
     });

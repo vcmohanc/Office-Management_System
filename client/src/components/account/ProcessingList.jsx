@@ -59,7 +59,7 @@ export default function ProcessingList() {
 
   useEffect(() => { load(); }, [load]);
 
-  // 更新したら一覧の1行と、同じ案件の他の行の案件ステータスを差し替える
+  // 更新したら一覧の1行と、同じ案件の他の行の案件状態を差し替える
   const applyUpdate = ({ item, sourceStatus }) => {
     setItems(prev => prev.map(i => {
       if (i._id === item._id) return { ...i, ...item, sourceInfo: { ...i.sourceInfo, status: sourceStatus ?? i.sourceInfo?.status } };
@@ -139,7 +139,7 @@ export default function ProcessingList() {
 
           <div className="overflow-x-auto bg-white border border-gray-200 rounded-md">
             <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-xs text-gray-500">
+              <thead className="bg-gray-50 text-xs text-gray-500 whitespace-nowrap">
                 <tr>
                   <th className="px-3 py-2 text-left">ケースID</th>
                   <th className="px-3 py-2 text-left">対象</th>

@@ -34,7 +34,7 @@ const STATUS_OPTIONS = [
   { value: '拒否',                label: '拒否',          dotClass: 'bg-red-400'   },
 ];
 
-// B2Bパートナー状況の表示用ラベル（値はそのまま）
+// クライアント状況の表示用ラベル（値はそのまま）
 const B2B_STATUS_LABEL = {
   'Active':        '稼働中',
   'Pending':       '保留中',
@@ -245,7 +245,7 @@ export default function HRDashboard({ setParentActiveTab }) {
   };
 
   const handleExportCSV = () => {
-    const headers = ['番号', 'スタッフID', '氏名', '部署', '配属先', 'ビザ状況', 'ビザ期限', '入社日', 'ステータス'];
+    const headers = ['番号', 'スタッフID', '氏名', '部署', '配属先', 'ビザ状況', 'ビザ期限', '入社日', '状態'];
     const rows = filteredEmployees.map((emp, i) => [
       i + 1,
       emp.staffId ? emp.staffId.replace(/[#-]/g, '') : `STF${emp._id?.slice(-6).toUpperCase()}`,
@@ -288,7 +288,7 @@ export default function HRDashboard({ setParentActiveTab }) {
         <span>出力日: <strong>${new Date().toLocaleDateString()}</strong></span>
       </div>
       <table><thead><tr>
-        <th>番号</th><th>ID</th><th>氏名</th><th>部署</th><th>配属先</th><th>ビザ</th><th>入社日</th><th>ステータス</th>
+        <th>番号</th><th>ID</th><th>氏名</th><th>部署</th><th>配属先</th><th>ビザ</th><th>入社日</th><th>状態</th>
       </tr></thead><tbody>
         ${filteredEmployees.map((emp, i) => `<tr>
           <td>${i+1}</td>
@@ -396,7 +396,7 @@ export default function HRDashboard({ setParentActiveTab }) {
           </div>
           <div className="min-w-0">
             <p className="text-xl sm:text-2xl font-bold text-[#162D50] truncate">{activeB2BCount}</p>
-            <p className="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5 truncate">B2Bパートナー</p>
+            <p className="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5 truncate">クライアント</p>
           </div>
         </div>
         <div
@@ -604,7 +604,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                 onChange={e => setStatusFilter(e.target.value)}
                 className="w-full pl-8 pr-7 py-1.5 border border-gray-200 rounded-lg text-xs appearance-none focus:outline-none focus:ring-2 focus:ring-[#162D50]/30 bg-white cursor-pointer"
               >
-                <option value="All">すべてのステータス</option>
+                <option value="All">すべての状態</option>
                 <option value="Active">アクティブ</option>
                 <option value="Verification 保留中">確認保留中</option>
                 <option value="Missing Pledges">誓約書未提出</option>
@@ -855,7 +855,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                 <div className="mx-5 mb-5 rounded-xl border overflow-hidden">
                   <div className="px-4 py-2.5 bg-indigo-50 border-b border-indigo-100 flex items-center gap-2">
                     <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-                    <p className="text-xs font-bold text-indigo-700">B2Bパートナー / 配属先</p>
+                    <p className="text-xs font-bold text-indigo-700">クライアント / 配属先</p>
                   </div>
                   {linkedPartner ? (
                     <div className="p-4 space-y-2">
@@ -888,7 +888,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                         <MapPin className="w-3.5 h-3.5 text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">{workplace}</span>
                       </div>
-                      <p className="text-xs text-gray-400">B2Bマスタに一致するパートナーが見つかりませんでした。</p>
+                      <p className="text-xs text-gray-400">B2Bマスタに一致するクライアントが見つかりませんでした。</p>
                     </div>
                   ) : (
                     <div className="p-4 flex items-center justify-between">
@@ -947,7 +947,7 @@ export default function HRDashboard({ setParentActiveTab }) {
             <div className="overflow-y-auto flex-1 p-4 sm:p-6 space-y-4 sm:space-y-6">
               {/* Onboarding Status */}
               <div>
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">オンボーディングステータス</p>
+                <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">オンボーディング状態</p>
                 <div className="space-y-2">
                   {STATUS_OPTIONS.map(opt => {
                     const cfg = STATUS_CONFIG[opt.value];
@@ -983,7 +983,7 @@ export default function HRDashboard({ setParentActiveTab }) {
               {!isEmpOffice(selectedStaff) && (
                 <div>
                   <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5" />配属先（B2Bパートナー）
+                    <Building2 className="w-3.5 h-3.5" />配属先（クライアント）
                   </p>
                   <select
                     value={newWorkPlace}

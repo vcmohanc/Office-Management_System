@@ -24,8 +24,8 @@ export async function isOwnRecord(req, doc) {
 const PROCESSING_STATUSES = ['Processing', 'processing', 'Completed', 'completed'];
 
 /**
- * ステータス変更の権限（support 以外）。差戻し・却下・承認は「内容確認」の担当。
- * 処理中・完了への手動変更は「給与処理」の担当でもできる。同じステータスのまま（通知の既読など）は誰でもよい。
+ * 状態変更の権限（support 以外）。差戻し・却下・承認は「内容確認」の担当。
+ * 処理中・完了への手動変更は「給与処理」の担当でもできる。同じ状態のまま（通知の既読など）は誰でもよい。
  */
 export function checkStatusPermission(user, doc, status) {
   if (user.role === 'support' || status === doc.status) return null;
@@ -106,7 +106,7 @@ export function registerLifecycleRoutes(router, { Model, buildQuery, kind, codeF
     }
   });
 
-  // 保留解除：保留前のステータスに戻し、承認後なら処理の状態から付け直す
+  // 保留解除：保留前の状態に戻し、承認後なら処理の状態から付け直す
   router.post('/:id/resume', requirePermission('HOLD_RECORD'), async (req, res) => {
     try {
       const doc = await Model.findOne(buildQuery(req.params.id));
@@ -175,7 +175,7 @@ export function checkStatusChange(doc, status, reason) {
     return { code: 400, message: '保留・取消は専用の操作から行ってください' };
   }
   if (doc.status === CANCELLED) {
-    return { code: 409, message: '取消済みの案件のステータスは変更できません' };
+    return { code: 409, message: '取消済みの案件の状態は変更できません' };
   }
   if (doc.status === ON_HOLD) {
     return { code: 409, message: '保留中です。保留を解除してから変更してください' };

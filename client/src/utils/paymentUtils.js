@@ -86,7 +86,7 @@ export const isApprovedForPayment = (c) => {
   if (!c || c.isDeleted) return false;
   const rawStatus = typeof c.status === 'string' ? c.status.trim() : '';
   if (!rawStatus || rawStatus === 'CANCELLED') return false;
-  // 保留中は保留前のステータスで判定する（承認後に保留した案件は支払画面に残す）
+  // 保留中は保留前の状態で判定する（承認後に保留した案件は支払画面に残す）
   const status = rawStatus === 'ON_HOLD' ? String(c.statusBeforeHold || '').trim() : rawStatus;
   if (!status) return false;
 

@@ -18,10 +18,8 @@ export default function Header({ activeTab, user, setActiveTab, setMobileMenuOpe
 
   const tabLabels = {
     'Dashboard': 'ダッシュボード',
-    'New Case': '新規案件',
-    'Case List': '案件一覧',
-    'Payment Entry': '支払済請求書一覧',
-    'Paid Status': '支払台帳',
+    'New Case': '新規登録',
+    'Case List': user?.role === 'support' ? '案件一覧' : '内容確認',
     'Case Ledger': '立替一覧',
     'Processing List': '処理一覧',
     'Staff Registration': 'スタッフ登録',

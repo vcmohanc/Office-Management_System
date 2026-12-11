@@ -42,8 +42,8 @@ describe('expenseRules utils', () => {
     it('translates known advancer / bearing parties to Japanese', () => {
       expect(toJP('Service Staff')).toBe('サービススタッフ');
       expect(toJP('Support Staff')).toBe('サポートスタッフ');
-      expect(toJP('Farm')).toBe('クライアント（農家）');
-      expect(toJP('Dispatch destination: Farm')).toBe('クライアント（農家）');
+      expect(toJP('Farm')).toBe('クライアント');
+      expect(toJP('Dispatch destination: Farm')).toBe('クライアント');
       expect(toJP('Select for each project')).toBe('プロジェクト毎に選択');
     });
 
@@ -437,20 +437,36 @@ describe('expenseRules utils', () => {
   describe('registration details (group 5)', () => {
     const ctx = { staffName: 'Staff A', partnerName: 'XX Farm', userName: 'office1' };
 
+    // 比べるのは値だけ（自動かどうかは別のテストで見る）
+    const pick = ({ payerName, targetCategory, targetName }) => ({ payerName, targetCategory, targetName });
+
     it('defaults 立替者 and 対象 from the case', () => {
-      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Service Staff' }, ctx),
+      assert.deepStrictEqual(pick(resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Service Staff' }, ctx)),
         { payerName: 'VC', targetCategory: 'staff', targetName: 'Staff A' });
-      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Farm' }, ctx),
+      assert.deepStrictEqual(pick(resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Farm' }, ctx)),
         { payerName: 'VC', targetCategory: 'farm', targetName: 'XX Farm' });
-      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'Farm', bearingParty: 'Service Staff' }, ctx),
+      assert.deepStrictEqual(pick(resolveCaseParties({ advancerCategory: 'Farm', bearingParty: 'Service Staff' }, ctx)),
         { payerName: 'XX Farm', targetCategory: 'staff', targetName: 'Staff A' });
-      assert.deepStrictEqual(resolveCaseParties({ advancerCategory: 'Support Staff', bearingParty: 'VC' }, ctx),
+      assert.deepStrictEqual(pick(resolveCaseParties({ advancerCategory: 'Support Staff', bearingParty: 'VC' }, ctx)),
         { payerName: 'office1', targetCategory: 'other', targetName: '' });
     });
 
-    it('keeps what the registrant typed, even an empty value', () => {
-      const r = resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Farm', payerName: '', targetCategory: 'other', targetName: 'B社' }, ctx);
-      assert.deepStrictEqual(r, { payerName: '', targetCategory: 'other', targetName: 'B社' });
+    it('takes スタッフ・クライアント・VC from the staff / client info, not from typing', () => {
+      const r = resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'Service Staff', payerName: 'x', targetName: 'y' }, ctx);
+      assert.deepStrictEqual(r, { payerName: 'VC', payerAuto: true, payerKind: 'VC', targetCategory: 'staff', targetName: 'Staff A', targetAuto: true });
+    });
+
+    it('keeps what the registrant typed for サポートスタッフ and その他, even an empty value', () => {
+      const r = resolveCaseParties({ advancerCategory: 'Support Staff', bearingParty: 'VC', payerName: '', targetCategory: 'other', targetName: 'B社' }, ctx);
+      assert.deepStrictEqual(pick(r), { payerName: '', targetCategory: 'other', targetName: 'B社' });
+      assert.equal(r.payerAuto, false);
+      assert.equal(r.targetAuto, false);
+    });
+
+    it('does not fill 対象 automatically when that party is not in the case', () => {
+      const r = resolveCaseParties({ advancerCategory: 'VC', bearingParty: 'VC', targetCategory: 'staff', targetName: 'Z' }, ctx);
+      assert.equal(r.targetAuto, false);
+      assert.equal(r.targetName, 'Z');
     });
 
     it('collects filled per-type fields only', () => {

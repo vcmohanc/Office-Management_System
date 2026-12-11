@@ -90,7 +90,7 @@ export default function SupportDashboard({ setActiveTab }) {
           {/* Left: titles */}
           <div>
             <p className="text-blue-200 text-xs font-semibold uppercase tracking-widest mb-1">
-              カスタマーサポート管理
+              サポート部門
             </p>
             <h2 className="text-2xl font-bold text-white leading-tight">サポート部門</h2>
             <p className="text-blue-200 text-sm mt-1">
@@ -217,11 +217,11 @@ export default function SupportDashboard({ setActiveTab }) {
 
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse">
-              <thead>
+              <thead className="whitespace-nowrap">
                 <tr className="border-b border-gray-100">
                   <th className="px-5 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">スタッフ</th>
-                  <th className="px-5 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">申請タイプ</th>
-                  <th className="px-5 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">ステータス</th>
+                  <th className="px-5 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">費用種別</th>
+                  <th className="px-5 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">状態</th>
                   <th className="px-5 py-3 text-xs font-bold text-gray-400 uppercase tracking-wider">日付/時間</th>
                 </tr>
               </thead>
@@ -285,7 +285,7 @@ export default function SupportDashboard({ setActiveTab }) {
             <button
               className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-[#162D50] hover:bg-gray-200 transition-colors"
               onClick={() => goTo('Staff Claim Request')}
-              title="新規申請"
+              title="スタッフ経費精算"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -391,7 +391,7 @@ export default function SupportDashboard({ setActiveTab }) {
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#162D50] text-[#162D50] text-sm font-semibold hover:bg-[#162D50]/5 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          新規申請
+          スタッフ経費精算
         </button>
         <button
           onClick={() => goTo('Claim List')}

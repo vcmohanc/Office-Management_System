@@ -1,9 +1,9 @@
 import { classifyParty, determineProcessType, getProcessTypeGroup } from './expenseRules.js';
 
-// 対象区分 (サービススタッフ / クライアント（農家） / その他)
+// 対象区分 (サービススタッフ / クライアント / その他)
 export const TARGET_CATEGORIES = [
   { value: 'staff', label: 'サービススタッフ' },
-  { value: 'farm', label: 'クライアント（農家）' },
+  { value: 'farm', label: 'クライアント' },
   { value: 'other', label: 'その他' },
 ];
 
@@ -13,7 +13,7 @@ export const targetCategoryLabel = (value) =>
 /**
  * 立替者 (person / farm), 対象区分 and 対象 of a case. Values the registrant has not touched
  * follow the case: 立替者 from the 立替者区分, 対象 from the 処理区分
- * (給与系 → スタッフ, 農家系 → クライアント（農家）).
+ * (給与系 → スタッフ, 農家系 → クライアント).
  * @param {object} caseItem
  * @param {{ staffName?: string, partnerName?: string, userName?: string, paymentTypes?: Array }} ctx
  */
@@ -35,9 +35,20 @@ export function resolveCaseParties(caseItem, ctx = {}) {
   const targetCategory = caseItem.targetCategory ?? defaultCategory;
   const defaultTarget = targetCategory === 'staff' ? ctx.staffName : targetCategory === 'farm' ? ctx.partnerName : '';
 
+  // スタッフ・クライアント・VC は、スタッフ情報・クライアント情報で選んだものをそのまま使う
+  // （同じ人を何度も入れないため。手で入れるのは サポートスタッフ と その他 のときだけ）
+  const payerAuto = advancerKind === 'STAFF' || advancerKind === 'FARM' || advancerKind === 'VC';
+  // 対象は、その案件にスタッフ／クライアントが関わる（＝その情報の欄が出る）ときだけ自動にする
+  const bearerKind = classifyParty(caseItem.bearingParty);
+  const involves = (kind) => advancerKind === kind || bearerKind === kind;
+  const targetAuto = (targetCategory === 'staff' && involves('STAFF')) || (targetCategory === 'farm' && involves('FARM'));
+
   return {
-    payerName: caseItem.payerName ?? (defaultPayer || ''),
+    payerName: payerAuto ? (defaultPayer || '') : (caseItem.payerName ?? (defaultPayer || '')),
+    payerAuto,
+    payerKind: advancerKind,
     targetCategory,
-    targetName: caseItem.targetName ?? (defaultTarget || ''),
+    targetName: targetAuto ? (defaultTarget || '') : (caseItem.targetName ?? (defaultTarget || '')),
+    targetAuto,
   };
 }

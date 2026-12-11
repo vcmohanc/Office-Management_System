@@ -107,7 +107,8 @@
   {
     "type": "ExpenseType",
     "label": "Drugs",
-    "value": "Drugs"
+    "value": "Drugs",
+    "isActive": false
   },
   {
     "type": "ExpenseType",

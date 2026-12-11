@@ -154,7 +154,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
       return;
     }
     if (editForm.role === 'support' && (!editForm.assignedPartners || editForm.assignedPartners.length === 0)) {
-      toast.error('サポート部門には少なくとも1つの担当ビジネスパートナーを選択してください');
+      toast.error('サポート部門には少なくとも1つの担当クライアントを選択してください');
       return;
     }
 
@@ -312,7 +312,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                 <Building2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-300" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] sm:text-xs text-white/70 truncate">取引先・支店配属済み</p>
+                <p className="text-[11px] sm:text-xs text-white/70 truncate">クライアント・支店配属済み</p>
                 <p className="text-xl sm:text-2xl font-bold">
                   {supportUsers.filter(u => u.assignedPartners && u.assignedPartners.length > 0).length} <span className="text-sm font-normal">名</span>
                 </p>
@@ -323,7 +323,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                 <Users className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] sm:text-xs text-white/70 truncate">全取引先担当 (未制限)</p>
+                <p className="text-[11px] sm:text-xs text-white/70 truncate">全クライアント担当 (未制限)</p>
                 <p className="text-xl sm:text-2xl font-bold">
                   {supportUsers.filter(u => !u.assignedPartners || u.assignedPartners.length === 0).length} <span className="text-sm font-normal">名</span>
                 </p>
@@ -413,7 +413,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                 <tr className="border-b border-gray-100 bg-gray-50">
                   <th className="py-3 sm:py-3.5 px-4 sm:px-6 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider">アカウント</th>
                   <th className="py-3 sm:py-3.5 px-4 sm:px-6 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider">部門 / 権限</th>
-                  <th className="py-3 sm:py-3.5 px-4 sm:px-6 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider">担当取引先 / 提携先</th>
+                  <th className="py-3 sm:py-3.5 px-4 sm:px-6 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider">担当クライアント</th>
                   <th className="py-3 sm:py-3.5 px-4 sm:px-6 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">登録日</th>
                   <th className="py-3 sm:py-3.5 px-4 sm:px-6 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider text-right">操作</th>
                 </tr>
@@ -455,7 +455,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                           </div>
                         ) : (
                           <span className="text-[11px] sm:text-xs text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            全取引先 (未設定)
+                            全クライアント (未設定)
                           </span>
                         )
                       ) : (
@@ -566,7 +566,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
               {viewUser.role === 'support' && (
                 <div className="bg-gray-50 rounded-xl p-3 sm:p-4">
                   <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1.5 font-medium">
-                    <Building2 className="w-3.5 h-3.5 text-[#162D50] shrink-0" /> 担当ビジネスパートナー / 支店 ({viewUser.assignedPartners?.length || 0}件)
+                    <Building2 className="w-3.5 h-3.5 text-[#162D50] shrink-0" /> 担当クライアント / 支店 ({viewUser.assignedPartners?.length || 0}件)
                   </p>
                   {viewUser.assignedPartners && viewUser.assignedPartners.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 mt-2 max-h-36 overflow-y-auto">
@@ -578,7 +578,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-amber-600 font-medium mt-1">全取引先 (未制限)</p>
+                    <p className="text-xs text-amber-600 font-medium mt-1">全クライアント (未制限)</p>
                   )}
                 </div>
               )}
@@ -688,7 +688,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                   <div className="flex items-center justify-between mb-2 flex-wrap gap-1">
                     <label className="block text-xs sm:text-sm font-bold text-gray-800 flex items-center gap-1.5">
                       <Building2 className="w-4 h-4 text-[#162D50]" />
-                      担当ビジネスパートナー / 支店
+                      担当クライアント / 支店
                       <span className="text-red-500">*</span>
                     </label>
                     <span className="text-[10px] sm:text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-bold">
@@ -696,7 +696,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                     </span>
                   </div>
                   <p className="text-[11px] sm:text-xs text-gray-500 mb-3">
-                    このサポート担当者が管理・閲覧できるビジネスパートナー（支店・提携先）を選択してください。
+                    このサポート担当者が管理・閲覧できるクライアント（支店・企業）を選択してください。
                   </p>
 
                   {/* Search and Select/Clear controls */}
@@ -707,7 +707,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                         type="text"
                         value={partnerSearch}
                         onChange={(e) => setPartnerSearch(e.target.value)}
-                        placeholder="取引先名・業種・支店名で絞り込み..."
+                        placeholder="クライアント名・業種・支店名で絞り込み..."
                         className="w-full pl-9 pr-8 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#162D50]"
                       />
                       {partnerSearch && (
@@ -744,11 +744,11 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                   <div className="border border-gray-200 rounded-xl overflow-hidden max-h-52 sm:max-h-56 overflow-y-auto divide-y divide-gray-100 bg-gray-50/50">
                     {partners.length === 0 ? (
                       <div className="p-6 text-center text-xs text-gray-400">
-                        ビジネスパートナー情報を読み込み中...
+                        クライアント情報を読み込み中...
                       </div>
                     ) : filteredPartnersForEdit.length === 0 ? (
                       <div className="p-6 text-center text-xs text-gray-400">
-                        一致する取引先が見つかりません
+                        一致するクライアントが見つかりません
                       </div>
                     ) : (
                       filteredPartnersForEdit.map((partner) => {

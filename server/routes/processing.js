@@ -434,7 +434,7 @@ router.patch('/:id/farm-invoice', requirePermission('UPDATE_PROCESSING'), async 
     // 送られた項目だけ上書きする（送らなかった項目は今の値のまま）
     const merged = { ...(item.farmInvoice || {}) };
     for (const [k, v] of Object.entries(data)) if (v !== undefined) merged[k] = v;
-    if (!merged.partnerName) return res.status(400).json({ message: '対象のクライアント（農家）を入力してください' });
+    if (!merged.partnerName) return res.status(400).json({ message: '対象のクライアントを入力してください' });
     if (!merged.invoiceMonth) return res.status(400).json({ message: '対象請求月を入力してください' });
     if (item.method === 'invoice_deduction' && !String(merged.deductionReason || '').trim()) {
       return res.status(400).json({ message: '控除理由を入力してください' });

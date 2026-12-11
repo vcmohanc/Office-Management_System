@@ -174,7 +174,7 @@ router.post('/', requirePermission('CREATE_STAFF_CLAIM'), async (req, res) => {
       validatedData.isHostCompanyCase = true;
       if (validatedData.collection_method && !isValidCollectionMethodForPairing(validatedData.collection_method, validatedData.advancer_category, validatedData.bearing_party)) {
         return res.status(400).json({ 
-          message: 'VCとクライアント（農家）の間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
+          message: 'VCとクライアントの間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
         });
       }
     }
@@ -257,7 +257,7 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
         validatedData.isHostCompanyCase = true;
         if (col && !isValidCollectionMethodForPairing(col, adv, bear)) {
           return res.status(400).json({ 
-            message: 'VCとクライアント（農家）の間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
+            message: 'VCとクライアントの間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
           });
         }
       }
@@ -297,11 +297,11 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
   try {
     const { status, statusMessage, newMessage, clearSupportUpdatedFields, hasSupportNotification, hasAccountNotification } = req.body;
     if (!status) {
-      return res.status(400).json({ message: 'ステータスを指定してください' });
+      return res.status(400).json({ message: '状態を指定してください' });
     }
     // Support role may only resubmit
     if (req.user.role === 'support' && status !== 'RESUBMITTED') {
-      return res.status(403).json({ message: 'サポート部門は「再提出」以外のステータスに変更できません' });
+      return res.status(403).json({ message: 'サポート部門は「再提出」以外の状態に変更できません' });
     }
 
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
@@ -373,7 +373,7 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
     res.json(updatedClaim);
   } catch (error) {
     console.error('Error updating claim status:', error);
-    res.status(500).json({ message: 'ステータスを更新できませんでした' });
+    res.status(500).json({ message: '状態を更新できませんでした' });
   }
 });
 

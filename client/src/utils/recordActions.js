@@ -11,7 +11,7 @@ const isClaimRecord = (record) => Boolean(record?._isClaim || record?.isClaim ||
 const baseUrl = (record) => `${isClaimRecord(record) ? '/api/claims' : '/api/cases'}/${record._id}`;
 const labelOf = (record) => record?.displayId || record?.case_id || record?.claim_id || '';
 
-/** 保留中なら保留前のステータスを返す（承認前か後かの判定に使う） */
+/** 保留中なら保留前の状態を返す（承認前か後かの判定に使う） */
 export const effectiveStatus = (record) =>
   record?.status === ON_HOLD ? (record.statusBeforeHold || 'Pending') : (record?.status || '');
 
@@ -50,7 +50,7 @@ export async function holdRecord(record) {
   return postAction(record, 'hold', { reason }, '保留にしました');
 }
 
-/** 保留解除：保留前のステータスに戻す */
+/** 保留解除：保留前の状態に戻す */
 export async function resumeRecord(record) {
   return postAction(record, 'resume', {}, '保留を解除しました');
 }

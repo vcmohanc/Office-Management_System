@@ -118,7 +118,8 @@ export default function AccountDashboard({ setActiveTab }) {
 
   const summaryMetrics = {
     totalActiveAdvances: data?.totalActiveAdvances || 0,
-    pendingSettlements: data?.pendingSettlements || 0,
+    // 承認待ちの件数（承認済み・完了は数えない）
+    pendingSettlements: data?.pendingApprovalCount ?? data?.pendingCases?.length ?? 0,
     recoveredThisPeriod: data?.recoveredThisPeriod || 0,
     overallRecoveryRate: data?.overallRecoveryRate || 0,
     activeAdvancesMoM: data?.activeAdvancesMoM || 0,
@@ -192,14 +193,14 @@ export default function AccountDashboard({ setActiveTab }) {
             setActiveTab?.('Case List');
           }}
           className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm cursor-pointer hover:border-amber-300 hover:shadow-md transition-all group"
-          title="クリックして案件一覧を表示"
+          title="クリックして内容確認を表示"
         >
           <div className="flex justify-between items-start mb-4">
             <div className="w-8 h-8 rounded-lg bg-amber-50 group-hover:bg-amber-100 transition-colors flex items-center justify-center">
               <Clipboard className={`w-4 h-4 ${summaryMetrics.pendingSettlements > 0 ? 'text-amber-500' : 'text-gray-400'}`} />
             </div>
             <span className="text-xs text-amber-600 font-semibold flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-              案件一覧へ →
+              内容確認へ →
             </span>
           </div>
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
@@ -347,7 +348,7 @@ export default function AccountDashboard({ setActiveTab }) {
               {/* Desktop Table View (>= sm) */}
               <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left">
-                  <thead>
+                  <thead className="whitespace-nowrap">
                     <tr className="bg-gray-50 border-b border-gray-200">
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">ケースID</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">スタッフ名</th>
@@ -440,9 +441,9 @@ export default function AccountDashboard({ setActiveTab }) {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between px-5 py-4 border-b border-gray-100 gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></div>
-            <h3 className="font-bold text-[#162D50] text-base">承認待ち案件一覧</h3>
+            <h3 className="font-bold text-[#162D50] text-base">承認待ちの案件</h3>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-              {data?.pendingCases?.length || summaryMetrics.pendingSettlements || 0} 件
+              {summaryMetrics.pendingSettlements} 件
             </span>
           </div>
           <button
@@ -452,7 +453,7 @@ export default function AccountDashboard({ setActiveTab }) {
             }}
             className="text-xs font-bold text-[#162D50] hover:text-blue-700 flex items-center gap-1 transition-colors self-start sm:self-auto cursor-pointer"
           >
-            案件一覧を見る <ArrowUpRight className="w-3.5 h-3.5" />
+            内容確認を見る <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -515,7 +516,7 @@ export default function AccountDashboard({ setActiveTab }) {
             {/* Desktop Table (>= sm) */}
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left">
-                <thead>
+                <thead className="whitespace-nowrap">
                   <tr className="bg-gray-50 border-b border-gray-100 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
                     <th className="px-4 py-3">ケースID</th>
                     <th className="px-4 py-3">区分</th>
@@ -523,7 +524,7 @@ export default function AccountDashboard({ setActiveTab }) {
                     <th className="px-4 py-3">費用種別</th>
                     <th className="px-4 py-3 text-right">金額</th>
                     <th className="px-4 py-3">申請日</th>
-                    <th className="px-4 py-3">ステータス</th>
+                    <th className="px-4 py-3">状態</th>
                     <th className="px-4 py-3 text-right">アクション</th>
                   </tr>
                 </thead>

@@ -83,16 +83,16 @@ export const optionLabelJP = {
   'Support Staff': 'サポートスタッフ',
   'Support staff': 'サポートスタッフ',
   'VC': 'VC',
-  'Farm': 'クライアント（農家）',
-  'ファーム': 'クライアント（農家）',
-  'クライアント': 'クライアント（農家）',
-  'Dispatch destination: Farm': 'クライアント（農家）',
+  'Farm': 'クライアント',
+  'ファーム': 'クライアント',
+  'クライアント': 'クライアント',
+  'Dispatch destination: Farm': 'クライアント',
   'Select for each project': 'プロジェクト毎に選択',
   'Office': 'オフィス',
   'Service Staff': 'サービススタッフ',
   'Service staff': 'サービススタッフ',
   'Staff': 'スタッフ',
-  'Host Company': 'ホスト企業',
+  'Host Company': 'クライアント',
 
   // Payment / Settlement / Collection Methods
   'salary_addition': '給与上乗せ',
@@ -111,12 +111,12 @@ export const optionLabelJP = {
   '給与振込': '給与控除',
   '給与に加算': '給与加算',
   '給与加算': '給与加算',
-  '請求書発行': '顧客請求',
-  '顧客へ請求': '顧客請求',
-  '顧客請求': '顧客請求',
+  '請求書発行': '派遣先へ請求',
+  '顧客へ請求': '派遣先へ請求',
+  '顧客請求': '派遣先へ請求',
   '本人へ振込': '銀行振込',
   '本人へ振込・銀行振込': '銀行振込',
-  '請求書発行・顧客へ請求': '顧客請求',
+  '請求書発行・顧客へ請求': '派遣先へ請求',
   '自動引落': '自動引落',
   '相殺処理': '相殺処理',
   '直接集金': '直接集金',
@@ -340,7 +340,7 @@ export function getProcessTypeLabel(value = '', paymentTypeOptions = []) {
 }
 
 /**
- * Groups a 処理区分 for the processing screens: スタッフ / クライアント（農家） / その他.
+ * Groups a 処理区分 for the processing screens: スタッフ / クライアント / その他.
  * @param {string} processType
  * @returns {'staff' | 'farm' | 'other'}
  */
@@ -493,7 +493,7 @@ export const TYPE_DETAIL_LABELS = {
   quantity: '数量',
   purchaseDate: '購入日',
   damageReason: '破損・故障の理由',
-  hostCompany: 'クライアント（農家）',
+  hostCompany: 'クライアント',
   wifiStartDate: 'WIFI利用開始日'
 };
 
@@ -641,8 +641,8 @@ export const PAYMENT_TO_COLLECTION_MAP = {
     { value: '銀行振込', label: '銀行振込' }
   ],
   'client_invoice': [
-    { value: '顧客請求', label: '顧客請求' },
-    { value: '請求書発行', label: '顧客請求（請求書発行）' },
+    { value: '顧客請求', label: '派遣先へ請求' },
+    { value: '請求書発行', label: '派遣先へ請求（請求書発行）' },
     { value: '銀行振込', label: '銀行振込' },
     { value: '相殺処理', label: '相殺処理' }
   ],

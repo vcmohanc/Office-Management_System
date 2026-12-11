@@ -68,10 +68,12 @@ async function run() {
   const optionsData = readSeed('options.json');
   if (optionsData) {
     let inserted = 0, updated = 0;
-    for (const { type, label, value } of optionsData) {
+    for (const { type, label, value, isActive } of optionsData) {
+      // isActive が書いてある種別だけ有効・無効も合わせる（無効にした種別が戻らないように）
+      const fields = isActive === undefined ? { type, label, value } : { type, label, value, isActive };
       const result = await Option.updateOne(
         { type, value },
-        { $set: { type, label, value } },
+        { $set: fields },
         { upsert: true }
       );
       if (result.upsertedCount) inserted++;

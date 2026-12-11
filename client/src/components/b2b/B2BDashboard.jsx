@@ -148,7 +148,7 @@ function PartnerDrawer({ mode, partner, onClose, onSaved }) {
     const errs = {};
     if (!formData.partner_name.trim()) errs.partner_name = 'クライアント名は必須です';
     if (!formData.industry) errs.industry = '業種を選択してください';
-    if (!formData.status) errs.status = 'ステータスを選択してください';
+    if (!formData.status) errs.status = '状態を選択してください';
     if (formData.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.contact_email)) {
       errs.contact_email = '有効なメールアドレスを入力してください';
     }
@@ -207,7 +207,7 @@ function PartnerDrawer({ mode, partner, onClose, onSaved }) {
                 {mode === 'add' ? '新規登録' : '情報編集'}
               </p>
               <h2 className="text-xl font-bold text-white">
-                {mode === 'add' ? 'パートナー企業登録' : 'パートナー情報の更新'}
+                {mode === 'add' ? 'クライアント登録' : 'クライアント情報の更新'}
               </h2>
             </div>
             <button onClick={onClose} className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors">
@@ -540,7 +540,7 @@ function PartnerDrawer({ mode, partner, onClose, onSaved }) {
               {/* Status */}
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-2">
-                  ステータス <span className="text-red-500">*</span>
+                  状態 <span className="text-red-500">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {STATUS_OPTIONS.map(s => (
@@ -628,7 +628,7 @@ function PartnerDrawer({ mode, partner, onClose, onSaved }) {
           >
             {submitting
               ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />保存中…</>
-              : <><CheckCircle2 className="w-4 h-4" />{mode === 'add' ? 'パートナーを登録する' : '変更を保存する'}</>}
+              : <><CheckCircle2 className="w-4 h-4" />{mode === 'add' ? 'クライアントを登録する' : '変更を保存する'}</>}
           </button>
         </div>
       </div>
@@ -719,15 +719,15 @@ export default function B2BDashboard() {
         <div className="absolute -bottom-10 right-24 w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 relative z-10">
           <div>
-            <p className="text-blue-200 text-xs font-semibold uppercase tracking-widest mb-1">ビジネスパートナーシップ管理</p>
+            <p className="text-blue-200 text-xs font-semibold uppercase tracking-widest mb-1">クライアント管理</p>
             <h2 className="text-2xl font-bold">B2B部門</h2>
-            <p className="text-blue-200 text-sm mt-1">パートナー企業の契約・収益状況を一元管理します。</p>
+            <p className="text-blue-200 text-sm mt-1">クライアントの契約・収益状況を一元管理します。</p>
           </div>
           <button
             onClick={() => { setSelectedPartner(null); setDrawerMode('add'); }}
             className="flex items-center gap-2 bg-white text-[#162D50] font-semibold text-sm px-4 py-2.5 rounded-xl hover:bg-blue-50 transition-all shadow-sm self-start flex-shrink-0"
           >
-            <Plus className="w-4 h-4" />新規パートナー登録
+            <Plus className="w-4 h-4" />新規クライアント登録
           </button>
         </div>
       </div>
@@ -737,7 +737,7 @@ export default function B2BDashboard() {
         <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4">
           <AlertTriangle className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
           <div>
-            <p className="text-sm font-semibold text-amber-800">契約期限が近いパートナーがあります</p>
+            <p className="text-sm font-semibold text-amber-800">契約期限が近いクライアントがあります</p>
             <p className="text-xs text-amber-700 mt-0.5">{metrics.expiringSoonCount}件の契約が期限切れ間近です。早めに更新手続きを行ってください。</p>
           </div>
         </div>
@@ -746,10 +746,10 @@ export default function B2BDashboard() {
       {/* KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'アクティブなパートナー', value: metrics.activePartnersCount, sub: '現在契約中', icon: <Building2 className="w-4 h-4 text-[#162D50]" />, bg: 'bg-[#162D50]/10', loading: loadingMetrics },
+          { label: 'アクティブなクライアント', value: metrics.activePartnersCount, sub: '現在契約中', icon: <Building2 className="w-4 h-4 text-[#162D50]" />, bg: 'bg-[#162D50]/10', loading: loadingMetrics },
           { label: '進行中の契約', value: metrics.ongoingContractsCount, sub: '有効・期限間近', icon: <FileSignature className="w-4 h-4 text-blue-500" />, bg: 'bg-blue-50', loading: loadingMetrics },
           { label: '保留中の提案', value: metrics.pendingProposalsCount, sub: '承認待ち', icon: <FileText className="w-4 h-4 text-orange-500" />, bg: 'bg-orange-50', loading: loadingMetrics, warn: metrics.pendingProposalsCount > 0 },
-          { label: '月間総収益', value: formatCurrency(metrics.totalMonthlyRevenue), sub: '全パートナー合計', icon: <TrendingUp className="w-4 h-4 text-green-500" />, bg: 'bg-green-50', loading: loadingMetrics, currency: true },
+          { label: '月間総収益', value: formatCurrency(metrics.totalMonthlyRevenue), sub: '全クライアント合計', icon: <TrendingUp className="w-4 h-4 text-green-500" />, bg: 'bg-green-50', loading: loadingMetrics, currency: true },
         ].map((kpi, i) => (
           <div key={i} className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
             <div className="flex items-center justify-between mb-3">
@@ -769,7 +769,7 @@ export default function B2BDashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-gray-100 bg-gray-50">
           <div className="flex items-center gap-2">
             <Handshake className="w-4 h-4 text-[#162D50]" />
-            <h3 className="font-bold text-gray-800 text-sm">B2Bパートナー一覧</h3>
+            <h3 className="font-bold text-gray-800 text-sm">クライアント一覧</h3>
             {!loadingEngagements && <span className="text-xs text-gray-400">({pagination.total}件)</span>}
           </div>
           <div className="flex items-center gap-2">
@@ -784,7 +784,7 @@ export default function B2BDashboard() {
             <div className="relative">
               <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
                 className="appearance-none bg-white border border-gray-200 rounded-lg pl-3 pr-8 py-2 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#162D50] cursor-pointer">
-                <option value="">すべてのステータス</option>
+                <option value="">すべての状態</option>
                 {STATUS_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
               </select>
               <ChevronDown className="w-3 h-3 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -802,7 +802,7 @@ export default function B2BDashboard() {
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-gray-100">
-                {['クライアント名', '業種', '担当者', '契約開始日', '契約終了日', '月間収益', 'ステータス', '操作'].map(h => (
+                {['クライアント名', '業種', '担当者', '契約開始日', '契約終了日', '月間収益', '状態', '操作'].map(h => (
                   <th key={h} className={`py-3 px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider ${h === '操作' ? 'text-center' : ''}`}>{h}</th>
                 ))}
               </tr>
@@ -821,11 +821,11 @@ export default function B2BDashboard() {
                     <tr>
                       <td colSpan="8" className="py-16 text-center">
                         <Briefcase className="w-10 h-10 text-gray-200 mx-auto mb-3" />
-                        <p className="text-sm font-medium text-gray-500">パートナーが見つかりません</p>
-                        <p className="text-xs text-gray-400 mt-1">検索条件を変更するか、新規パートナーを登録してください。</p>
+                        <p className="text-sm font-medium text-gray-500">クライアントが見つかりません</p>
+                        <p className="text-xs text-gray-400 mt-1">検索条件を変更するか、新規クライアントを登録してください。</p>
                         <button onClick={() => { setSelectedPartner(null); setDrawerMode('add'); }}
                           className="mt-4 inline-flex items-center gap-1.5 bg-[#162D50] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#0f1f38] transition-colors">
-                          <Plus className="w-3.5 h-3.5" />新規パートナー登録
+                          <Plus className="w-3.5 h-3.5" />新規クライアント登録
                         </button>
                       </td>
                     </tr>
@@ -982,7 +982,7 @@ export default function B2BDashboard() {
               <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
                 <Trash2 className="w-6 h-6 text-red-500" />
               </div>
-              <h3 className="font-bold text-gray-800 mb-2">パートナーを削除しますか？</h3>
+              <h3 className="font-bold text-gray-800 mb-2">クライアントを削除しますか？</h3>
               <p className="text-sm text-gray-600 mb-1">「<span className="font-semibold">{deleteTarget.partner_name}</span>」</p>
               <p className="text-xs text-gray-400">この操作は取り消せません。</p>
             </div>

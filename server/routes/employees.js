@@ -102,7 +102,7 @@ router.get('/', requireRole('admin', 'hr', 'account', 'support'), async (req, re
     res.json(employees);
   } catch (error) {
     console.error('Error fetching employees:', error);
-    res.status(500).json({ message: '従業員情報を取得できませんでした' });
+    res.status(500).json({ message: 'スタッフ情報を取得できませんでした' });
   }
 });
 
@@ -117,7 +117,7 @@ router.post('/', requireRole('admin', 'hr'), async (req, res) => {
     if (error?.name === 'ZodError') {
       return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: '従業員を登録できませんでした' });
+    res.status(500).json({ message: 'スタッフを登録できませんでした' });
   }
 });
 
@@ -130,7 +130,7 @@ router.put('/:id', requireRole('admin', 'hr'), async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updatedEmployee) {
-      return res.status(404).json({ message: '従業員が見つかりません' });
+      return res.status(404).json({ message: 'スタッフが見つかりません' });
     }
     res.json(updatedEmployee);
   } catch (error) {
@@ -138,7 +138,7 @@ router.put('/:id', requireRole('admin', 'hr'), async (req, res) => {
     if (error?.name === 'ZodError') {
       return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: '従業員情報を更新できませんでした' });
+    res.status(500).json({ message: 'スタッフ情報を更新できませんでした' });
   }
 });
 

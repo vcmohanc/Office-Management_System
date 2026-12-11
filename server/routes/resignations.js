@@ -7,7 +7,7 @@ import { requireRole } from '../middleware/auth.js';
 const router = express.Router();
 
 const resignationSchemaZod = z.object({
-  employeeId: z.string().min(1, '従業員IDを入力してください'),
+  employeeId: z.string().min(1, 'スタッフIDを入力してください'),
   status: z.enum(['In Progress', '完了', 'キャンセル']).default('In Progress'),
   reasonType: z.string().min(1, '退職理由を選択してください'),
   reasonDetail: z.string().optional().nullable(),

@@ -506,8 +506,8 @@ export default function StaffClaimRequest() {
           target_category: parties.targetCategory,
           target_name: parties.targetName,
           additional_fields: buildAdditionalFieldValues(getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).additionalFields, caseItem.additionalValues),
-          expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
-          expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || new Date().toISOString(),
+          expense_period_start: caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || caseItem.occurrenceDate || new Date().toISOString(),
+          expense_period_end: caseItem.expense期間End || caseItem.dormitoryEndDate || caseItem.expense期間Start || caseItem.dateUsed || caseItem.dormitoryStartDate || caseItem.consultationDate || caseItem.purchaseDate || caseItem.wifiStartDate || caseItem.occurrenceDate || new Date().toISOString(),
           sender: caseItem.sender || "",
           recipient: caseItem.recipient || caseItem.postageTo || '',
           departure: caseItem.departure || '',
@@ -649,12 +649,6 @@ export default function StaffClaimRequest() {
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.dateUsed || ''} onChange={(e) => updateCase(index, 'dateUsed', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-            <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">交通手段</label>
               <select value={caseItem.transportMethod || ''} onChange={(e) => updateCase(index, 'transportMethod', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm text-gray-600">
                 <option value="">手段を選択...</option>
@@ -689,12 +683,6 @@ export default function StaffClaimRequest() {
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">受診日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.consultationDate || ''} onChange={(e) => updateCase(index, 'consultationDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-            <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">診察料</label>
               <input type="number" value={caseItem.consultationFee || 0} onChange={(e) => updateCase(index, 'consultationFee', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
             </div>
@@ -715,12 +703,6 @@ export default function StaffClaimRequest() {
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">数量</label>
               <input type="number" value={caseItem.quantity || 1} onChange={(e) => updateCase(index, 'quantity', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
             </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">購入日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.purchaseDate || ''} onChange={(e) => updateCase(index, 'purchaseDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
             <div className="col-span-1 sm:col-span-2 md:col-span-3">
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">破損、故障、不足などの理由</label>
               <textarea value={caseItem.damageReason || ''} onChange={(e) => updateCase(index, 'damageReason', e.target.value)} placeholder="理由を入力" rows="3" className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm"></textarea>
@@ -730,18 +712,6 @@ export default function StaffClaimRequest() {
       case 'Wifi':
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">クライアント</label>
-              <select value={caseItem.hostCompany || ''} onChange={(e) => updateCase(index, 'hostCompany', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm bg-white text-gray-700">
-                <option value="">クライアントを選択（取引先）</option>
-                {caseItem.hostCompany && !partners.some(p => p.partner_name === caseItem.hostCompany) && (
-                  <option value={caseItem.hostCompany}>{caseItem.hostCompany}</option>
-                )}
-                {partners.map((p) => (
-                  <option key={p._id} value={p.partner_name}>{p.partner_name}</option>
-                ))}
-              </select>
-            </div>
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用開始日</label>
               <div className="relative">
