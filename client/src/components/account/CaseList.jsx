@@ -342,12 +342,12 @@ export default function CaseList({ setActiveTab: onNavigate }) {
     const validFiles = [];
     for (const file of files) {
       if (!ALLOWED_TYPES.includes(file.type)) {
-        toast.error(`Invalid file type: ${file.name}. Only JPG, PNG, and PDF files are allowed.`);
+        toast.error(`ファイル形式が無効です: ${file.name}。JPG、PNG、PDFファイルのみアップロード可能です。`);
         e.target.value = '';
         return;
       }
       if (file.size > MAX_SIZE) {
-        toast.error(`File too large: ${file.name}. Maximum size is 2 MB per file.`);
+        toast.error(`ファイルサイズが大きすぎます: ${file.name}。1ファイルの最大サイズは2MBです。`);
         e.target.value = '';
         return;
       }
@@ -749,9 +749,9 @@ export default function CaseList({ setActiveTab: onNavigate }) {
   });
 
   const getDisplayStatus = (status) => {
-    if (['Pending', 'New', 'Registered', '保留中'].includes(status)) return '新た';
-    if (['REJECTED', '拒否'].includes(status)) return '拒否';
-    if (['RETURNED_FOR_CORRECTION', '保留中 Correction'].includes(status)) return '修正依頼';
+    if (['Pending', 'New', 'Registered', '保留中'].includes(status)) return '申請中';
+    if (['REJECTED', '拒否'].includes(status)) return '却下';
+    if (['RETURNED_FOR_CORRECTION', '保留中 Correction'].includes(status)) return '差戻し';
     if (['RESUBMITTED', '再提出済み'].includes(status)) return '再提出済み';
     if (status === ON_HOLD) return '保留';
     if (status === CANCELLED) return '取消';
@@ -886,7 +886,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           className={`relative flex-1 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-md transition-colors ${activeTab === 'Staff' ? 'text-white bg-[#0A192F] shadow-sm' : 'text-gray-500 hover:bg-gray-200'}`}>
           スタッフ <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${activeTab === 'Staff' ? 'bg-white text-[#0A192F]' : 'bg-gray-200 text-gray-600'}`}>{staffCasesCount + officeCasesCount}</span>
           {(hasStaffNotification || hasOfficeNotification) && (
-            <span className="absolute top-2 right-4 flex h-3 w-3" title="New updates available">
+            <span className="absolute top-2 right-4 flex h-3 w-3" title="新しい更新があります">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
             </span>
@@ -898,7 +898,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             className={`relative flex-1 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-md transition-colors ${activeTab === 'Host Company' ? 'text-white bg-[#0A192F] shadow-sm' : 'text-gray-500 hover:bg-gray-200'}`}>
             クライアント <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${activeTab === 'Host Company' ? 'bg-white text-[#0A192F]' : 'bg-gray-200 text-gray-600'}`}>{hostCompanyCasesCount}</span>
             {hasHostCompanyNotification && (
-              <span className="absolute top-2 right-4 flex h-3 w-3" title="New updates available">
+              <span className="absolute top-2 right-4 flex h-3 w-3" title="新しい更新があります">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
               </span>
@@ -912,7 +912,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
         <div className="flex-1 min-w-0">
           <label className="block text-xs font-bold text-gray-600 mb-1">検索</label>
           <div className="relative">
-            <input type="text" placeholder="Search 案件ID, スタッフ名..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
+            <input type="text" placeholder="ケースID・スタッフ名で検索..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
             <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
           </div>
         </div>
@@ -921,7 +921,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           <div className="relative">
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
               <option value="すべてのステータス">すべてのステータス</option>
-              {['新た', '拒否', '修正依頼', '再提出済み', '保留', '取消'].map(status => (
+              {['申請中', '却下', '差戻し', '再提出済み', '保留', '取消'].map(status => (
                 <option key={status} value={status}>{status}</option>
               ))}
             </select>
@@ -929,10 +929,10 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           </div>
         </div>
         <div className="w-full sm:w-44">
-          <label className="block text-xs font-bold text-gray-600 mb-1">経費の種類</label>
+          <label className="block text-xs font-bold text-gray-600 mb-1">費用種別</label>
           <div className="relative">
             <select value={expenseTypeFilter} onChange={e => setExpenseTypeFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
-              <option value="すべての種類">すべての種類</option>
+              <option value="すべての種類">すべての費用種別</option>
               {sortExpenseTypes(expenseTypeOptions).map(opt => (
                 <option key={opt._id || opt.value} value={opt.value}>{toJP(opt.label)}</option>
               ))}
@@ -981,9 +981,9 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               <div className="flex justify-between items-start mb-3">
                 <span className="text-xs font-mono text-gray-500">{c.displayId}</span>
                 <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${
-                  c.displayStatus === '修正依頼' ? 'bg-orange-100 text-orange-700 border-orange-200' :
-                  c.displayStatus === '拒否' ? 'bg-red-100 text-red-700 border-red-200' :
-                  c.displayStatus === '新た' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                  c.displayStatus === '差戻し' ? 'bg-orange-100 text-orange-700 border-orange-200' :
+                  c.displayStatus === '却下' ? 'bg-red-100 text-red-700 border-red-200' :
+                  c.displayStatus === '申請中' ? 'bg-blue-100 text-blue-700 border-blue-200' :
                   c.displayStatus === '再提出済み' ? 'bg-purple-100 text-purple-700 border-purple-200' :
                   'bg-gray-100 text-gray-700 border-gray-200'
                 }`}>{c.displayStatus}</span>
@@ -1001,16 +1001,16 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               <div className="flex items-center gap-4 pt-3 border-t border-gray-100">
                 <div className="relative inline-block">
                   <button onClick={() => handleViewDetails(c)} className="text-[#162D50] font-bold hover:underline text-sm">
-                    View Details
+                    詳細を見る
                   </button>
                   {user.role === 'support' && (c.hasSupportNotification || (c.messages && c.messages.some(m => !m.readBySupport))) && (
-                    <span className="absolute -top-1 -right-3 flex h-3 w-3" title="New update from 経理部門">
+                    <span className="absolute -top-1 -right-3 flex h-3 w-3" title="経理部門からの新しい更新">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
                     </span>
                   )}
                   {user.role !== 'support' && c.hasAccountNotification && (
-                    <span className="absolute -top-1 -right-3 flex h-3 w-3" title="Updated by Support">
+                    <span className="absolute -top-1 -right-3 flex h-3 w-3" title="サポート部門が更新しました">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span>
                     </span>
@@ -1032,10 +1032,10 @@ export default function CaseList({ setActiveTab: onNavigate }) {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-600">
-              <th className="py-3 px-6">案件ID</th>
+              <th className="py-3 px-6">ケースID</th>
               <th className="py-3 px-6">発生日</th>
               <th className="py-3 px-6">スタッフ名</th>
-              <th className="py-3 px-6">経費の種類</th>
+              <th className="py-3 px-6">費用種別</th>
               <th className="py-3 px-6">合計金額</th>
               <th className="py-3 px-6">処理区分</th>
               <th className="py-3 px-6">ステータス</th>
@@ -1086,9 +1086,9 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   </td>
                   <td className="py-4 px-6">
                     <span className={`px-3 py-1 rounded-full text-xs font-medium border ${
-                      c.displayStatus === '修正依頼' ? 'bg-orange-100 text-orange-700 border-orange-200' :
-                      c.displayStatus === '拒否' ? 'bg-red-100 text-red-700 border-red-200' :
-                      c.displayStatus === '新た' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                      c.displayStatus === '差戻し' ? 'bg-orange-100 text-orange-700 border-orange-200' :
+                      c.displayStatus === '却下' ? 'bg-red-100 text-red-700 border-red-200' :
+                      c.displayStatus === '申請中' ? 'bg-blue-100 text-blue-700 border-blue-200' :
                       c.displayStatus === '再提出済み' ? 'bg-purple-100 text-purple-700 border-purple-200' :
                       'bg-gray-100 text-gray-700 border-gray-200'
                     }`}>
@@ -1102,16 +1102,16 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                           onClick={() => handleViewDetails(c)}
                           className="text-[#162D50] font-bold hover:underline"
                         >
-                          View Details
+                          詳細を見る
                         </button>
                         {user.role === 'support' && (c.hasSupportNotification || (c.messages && c.messages.some(m => !m.readBySupport))) && (
-                            <span className="absolute -top-1 -right-3 flex h-3 w-3" title="New update from 経理部門">
+                            <span className="absolute -top-1 -right-3 flex h-3 w-3" title="経理部門からの新しい更新">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
                           </span>
                         )}
                         {user.role !== 'support' && c.hasAccountNotification && (
-                            <span className="absolute -top-1 -right-3 flex h-3 w-3" title="Updated by Support">
+                            <span className="absolute -top-1 -right-3 flex h-3 w-3" title="サポート部門が更新しました">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                             <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span>
                           </span>
@@ -1146,7 +1146,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               {isEditing ? (
                 <>
                   <button onClick={() => setIsEditing(false)} className="text-gray-600 font-bold text-sm px-4 py-2 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors">
-                    Cancel
+                    キャンセル
                   </button>
                   <button onClick={handleSaveEdit} className="bg-[#0A192F] text-white font-bold text-sm px-4 py-2 rounded-md hover:bg-[#162D50] transition-colors">
                     再提出
@@ -1155,7 +1155,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               ) : (selectedCase.status === CANCELLED || !canDo('EDIT_RECORD')) ? null : (
                 <button onClick={handleEditClick} className="flex items-center text-[#162D50] font-bold text-sm px-4 py-2 border border-[#162D50] rounded-md hover:bg-gray-50 transition-colors">
                   <Edit className="w-4 h-4 mr-2" />
-                  Edit
+                  編集
                 </button>
               )}
               <button 
@@ -1179,7 +1179,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               <h4 className="text-xs font-bold text-gray-500 mb-4 tracking-wider">案件情報</h4>
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">案件ID</span>
+                  <span className="text-gray-500">ケースID</span>
                   <span className="font-bold text-gray-800">{selectedCase.displayId}</span>
                 </div>
                 <div className="flex justify-between">
@@ -1237,7 +1237,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-500">経費の種類</span>
+                  <span className="text-gray-500">費用種別</span>
                   {isEditing ? (
                     <select
                       value={normalizeOptionValue(expenseTypeOptions, editData.expense_type)}
@@ -1272,7 +1272,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                     </span>
                   )}
                 </div>
-                {/* 郵送費など上限のある種別: 実費・上限・処理金額 (処理金額 = MIN(実費, 上限)) */}
+                {/* 郵送費など上限のある種別：実費・上限・処理金額（上限は目安。処理金額は実費のまま） */}
                 {selectedCase.limit_amount != null && selectedCase.actual_amount != null && (
                   <>
                     <div className="flex justify-between items-center">
@@ -1316,7 +1316,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   )}
                 </div>
                 <div>
-                  <div className="text-gray-500 mb-1">負担先からの回収方法</div>
+                  <div className="text-gray-500 mb-1">費用負担先からの回収方法</div>
                   {isEditing ? (
                     (() => {
                       const paymentType = selectedCase.payment_process_types || selectedCase.payment_process_type || selectedCase.advancerName || '';
@@ -1392,7 +1392,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                       </div>
                     ))
                   ) : (
-                    <div className="text-sm text-gray-500">No attachments found.</div>
+                    <div className="text-sm text-gray-500">添付ファイルはありません。</div>
                   )
                 )}
               </div>
@@ -1406,7 +1406,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   <textarea 
                     value={editData.short_note || ''} 
                     onChange={(e) => setEditData({...editData, short_note: e.target.value})}
-                    placeholder="Enter an optional note or remark to attach to this case..." 
+                    placeholder="この案件に添付するメモ・備考を入力（任意）..." 
                     className="w-full h-[80px] px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] resize-none text-gray-600"
                   ></textarea>
                 </div>
@@ -1594,13 +1594,13 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                   onClick={() => openActionModal('REJECTED')}
                   className="text-red-500 font-medium px-4 hover:underline"
                 >
-                  拒否
+                  却下
                 </button>
                 <button
                   onClick={() => openActionModal('RETURNED_FOR_CORRECTION')}
                   className="border border-gray-300 bg-white text-gray-600 px-6 py-2 rounded-md font-medium hover:bg-gray-50"
                 >
-                  修正依頼
+                  差戻し
                 </button>
                 <button 
                   onClick={async () => {
@@ -1625,16 +1625,16 @@ export default function CaseList({ setActiveTab: onNavigate }) {
         </div>
       )}
 
-      {/* 拒否 / 修正依頼 Comment Modal */}
+      {/* 却下 / 差戻し Comment Modal */}
       {actionModal && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" onClick={() => setActionModal(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6" onClick={e => e.stopPropagation()}>
             <h3 className={`text-base font-bold mb-1 ${actionModal.type === 'REJECTED' ? 'text-red-600' : 'text-orange-600'}`}>
-              {actionModal.type === 'REJECTED' ? '拒否の確認' : '修正依頼の確認'}
+              {actionModal.type === 'REJECTED' ? '却下の確認' : '差戻しの確認'}
             </h3>
             <p className="text-sm text-gray-500 mb-4">
               {actionModal.type === 'REJECTED'
-                ? `案件 ${selectedCase?.displayId} を拒否します。理由を入力してください（必須）。`
+                ? `案件 ${selectedCase?.displayId} を却下します。理由を入力してください（必須）。`
                 : `案件 ${selectedCase?.displayId} を差し戻します。差戻しの理由を入力してください（必須）。申請者の画面に表示されます。`}
             </p>
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
@@ -1644,7 +1644,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               autoFocus
               value={actionModal.comment}
               onChange={e => setActionModal(prev => ({ ...prev, comment: e.target.value }))}
-              placeholder={actionModal.type === 'REJECTED' ? '拒否の理由を入力...' : '修正が必要な内容を入力...'}
+              placeholder={actionModal.type === 'REJECTED' ? '却下の理由を入力...' : '修正が必要な内容を入力...'}
               className="w-full min-h-[100px] p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#162D50] text-sm resize-y mb-5"
             />
             <div className="flex justify-end gap-3">
@@ -1661,7 +1661,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                 disabled={!actionModal.comment.trim()}
                 className={`px-5 py-2 text-sm font-bold text-white rounded-md disabled:opacity-40 disabled:cursor-not-allowed ${actionModal.type === 'REJECTED' ? 'bg-red-500 hover:bg-red-600' : 'bg-orange-500 hover:bg-orange-600'}`}
               >
-                {actionModal.type === 'REJECTED' ? '拒否する' : '修正依頼を送る'}
+                {actionModal.type === 'REJECTED' ? '却下する' : '差し戻す'}
               </button>
             </div>
           </div>
@@ -1675,7 +1675,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/80">
               <h3 className="text-base font-semibold text-gray-800 flex items-center">
                 <Image className="w-4 h-4 mr-2 text-blue-600" />
-                Image Preview
+                画像プレビュー
               </h3>
               <button 
                 onClick={() => setPreviewImage(null)}
@@ -1689,13 +1689,13 @@ export default function CaseList({ setActiveTab: onNavigate }) {
               {previewImage && previewImage.split('?')[0].match(/\.pdf$/i) ? (
                 <iframe
                   src={previewImage}
-                  title="PDF Preview"
+                  title="PDFプレビュー"
                   className="w-full h-[65vh] rounded border border-gray-200 shadow-sm bg-white"
                 />
               ) : (
                 <img 
                   src={previewImage} 
-                  alt="Preview" 
+                  alt="プレビュー" 
                   className="max-w-full max-h-[65vh] object-contain rounded border border-gray-200 shadow-sm bg-white"
                 />
               )}
@@ -1706,7 +1706,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                 onClick={() => setPreviewImage(null)}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
-                Close
+                閉じる
               </button>
               <a 
                 href={previewImage} 
@@ -1716,7 +1716,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
                 className="ml-3 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors flex items-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
                 <Download className="w-4 h-4 mr-2" />
-                Download Image
+                画像をダウンロード
               </a>
             </div>
           </div>

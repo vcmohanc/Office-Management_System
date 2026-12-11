@@ -183,10 +183,10 @@ export default function Resignation() {
 
                   return (
                     <tr key={resig._id} className="border-b border-gray-100 hover:bg-gray-50">
-                      <td className="py-4 px-6 text-gray-600">#{emp._id?.slice(-6).toUpperCase() || 'N/A'}</td>
-                      <td className="py-4 px-6 font-bold text-gray-900">{emp.romajiName || 'Unknown Staff'}</td>
-                      <td className="py-4 px-6 text-gray-600">{resig.resignationDate ? new Date(resig.resignationDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : 'N/A'}</td>
-                      <td className="py-4 px-6 text-gray-600">{resig.lastWorkingDate ? new Date(resig.lastWorkingDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : 'N/A'}</td>
+                      <td className="py-4 px-6 text-gray-600">#{emp._id?.slice(-6).toUpperCase() || '—'}</td>
+                      <td className="py-4 px-6 font-bold text-gray-900">{emp.romajiName || '不明なスタッフ'}</td>
+                      <td className="py-4 px-6 text-gray-600">{resig.resignationDate ? new Date(resig.resignationDate).toLocaleDateString('ja-JP', {month: 'short', day: 'numeric', year: 'numeric'}) : '—'}</td>
+                      <td className="py-4 px-6 text-gray-600">{resig.lastWorkingDate ? new Date(resig.lastWorkingDate).toLocaleDateString('ja-JP', {month: 'short', day: 'numeric', year: 'numeric'}) : '—'}</td>
                       <td className="py-4 px-6">
                         <span className={`${statusColor} px-3 py-1 rounded-full text-xs font-medium`}>{statusLabel}</span>
                       </td>

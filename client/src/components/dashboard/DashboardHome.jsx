@@ -231,7 +231,7 @@ export default function DashboardHome({ setActiveTab }) {
         {/* Open Claims */}
         <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-gray-500">未解決の請求</span>
+            <span className="text-xs font-semibold text-gray-500">未完了の案件</span>
             <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${(dashboardStats?.support?.openClaims || 0) > 0 ? 'bg-red-50' : 'bg-gray-50'}`}>
               <AlertTriangle className={`w-4 h-4 ${(dashboardStats?.support?.openClaims || 0) > 0 ? 'text-red-400' : 'text-gray-400'}`} />
             </div>
@@ -326,7 +326,7 @@ export default function DashboardHome({ setActiveTab }) {
             <div className="p-4 space-y-3">
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5" />保留中の案件
+                  <Briefcase className="w-3.5 h-3.5" />進行中の案件
                 </span>
                 <span className="font-bold text-gray-800">
                   {loading ? '…' : (dashboardStats?.account?.openCases || 0)}
@@ -335,7 +335,7 @@ export default function DashboardHome({ setActiveTab }) {
               </div>
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 flex items-center gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5" />保留中の決済
+                  <CreditCard className="w-3.5 h-3.5" />未処理の精算
                 </span>
                 <span className={`font-bold ${(dashboardStats?.account?.pendingSettlements || 0) > 0 ? 'text-amber-600' : 'text-gray-800'}`}>
                   {loading ? '…' : (dashboardStats?.account?.pendingSettlements || 0)}
@@ -352,7 +352,7 @@ export default function DashboardHome({ setActiveTab }) {
               </div>
               <div className="pt-1">
                 <div className="flex justify-between text-xs text-gray-400 mb-1.5">
-                  <span>決済完了率</span>
+                  <span>精算完了率</span>
                   <span>{loading || !dashboardStats ? '—' : `${settlementRate()}%`}</span>
                 </div>
                 <div className="w-full bg-gray-100 rounded-full h-1.5">
@@ -384,7 +384,7 @@ export default function DashboardHome({ setActiveTab }) {
             <div className="p-4 space-y-3">
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" />未解決の請求
+                  <AlertTriangle className="w-3.5 h-3.5" />未完了の案件
                 </span>
                 <span className={`font-bold ${(dashboardStats?.support?.openClaims || 0) > 0 ? 'text-red-500' : 'text-gray-800'}`}>
                   {loading ? '…' : (dashboardStats?.support?.openClaims || 0)}

@@ -301,6 +301,28 @@ export default function AssignWorkPlace() {
     return map[loc] || loc;
   };
 
+  // 表示用の日本語ラベル（DBの値はそのまま）
+  const translateStaffType = (t) => {
+    const map = {
+      'Haken Staff': '派遣スタッフ', 'Office Staff': '内勤スタッフ', 'Direct Staff': '直接スタッフ',
+      'Full-time': '正社員', 'Part-time': 'アルバイト・パート', 'Contract': '契約社員',
+    };
+    return map[t] || t;
+  };
+
+  const translateOnboardingStatus = (s) => {
+    const map = {
+      'Active': 'アクティブ', 'Completed': '完了', 'Missing Documents': '書類未提出',
+      'Verification Pending': '確認保留中', 'Verification 保留中': '確認保留中', 'Missing Pledges': '誓約書未提出',
+    };
+    return map[s] || s;
+  };
+
+  const translatePartnerStatus = (s) => {
+    const map = { 'active': '契約中', 'expiring soon': '期限間近', 'pending': '提案中', 'terminated': '終了' };
+    return map[(s || '').toLowerCase()] || s;
+  };
+
   const baseCards = [
     { name: '未配属', id: 'Unassigned', icon: MapPin, color: 'text-amber-500', bgColor: 'bg-white', borderColor: 'border-gray-200' },
     { name: '配属済み', id: 'All', icon: Users, color: 'text-blue-600', bgColor: 'bg-white', borderColor: 'border-gray-200' },
@@ -397,11 +419,11 @@ export default function AssignWorkPlace() {
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="w-8 h-8 rounded-lg bg-[#162D50]/10 flex items-center justify-center flex-shrink-0"><Building2 className="w-4 h-4 text-[#162D50]" /></div>
                           <div className="min-w-0">
-                            <p className="font-bold text-[#162D50] text-sm leading-tight truncate">{partner.partner_name || 'N/A'}</p>
+                            <p className="font-bold text-[#162D50] text-sm leading-tight truncate">{partner.partner_name || '—'}</p>
                             <p className="text-xs text-gray-500 truncate">{partner.industry || '—'}</p>
                           </div>
                         </div>
-                        <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold ${isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{isActive ? '契約中' : partner.status || '—'}</span>
+                        <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold ${isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{isActive ? '契約中' : translatePartnerStatus(partner.status) || '—'}</span>
                       </div>
                       <div className="px-4 py-3 space-y-2">
                         {partner.contact_name && (<div className="flex items-center gap-2 text-xs text-gray-600"><User className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" /><span className="truncate">{partner.contact_name}</span></div>)}
@@ -483,12 +505,12 @@ export default function AssignWorkPlace() {
                   <td className="py-4 px-6 font-medium text-gray-500">{index + 1}</td>
                   <td className="py-4 px-6 font-medium text-[#162D50]">#{employee._id?.slice(-6).toUpperCase()}</td>
                   <td className="py-4 px-6">
-                    <p className="font-bold text-gray-900">{employee.romajiName || 'N/A'}</p>
+                    <p className="font-bold text-gray-900">{employee.romajiName || '—'}</p>
                     <p className="text-xs text-gray-400">{employee.katakanaName || ''}</p>
                   </td>
-                  <td className="py-4 px-6 text-gray-600">{employee.joiningType || employee.staffType || '派遣スタッフ'}</td>
+                  <td className="py-4 px-6 text-gray-600">{translateStaffType(employee.joiningType || employee.staffType) || '派遣スタッフ'}</td>
                   <td className="py-4 px-6 text-gray-600">
-                    {Array.isArray(employee.department) ? employee.department.map(translateDepartment).join(', ') : translateDepartment(employee.department) || 'N/A'}
+                    {Array.isArray(employee.department) ? employee.department.map(translateDepartment).join(', ') : translateDepartment(employee.department) || '—'}
                   </td>
                   <td className="py-4 px-6">
                     {mainCategory === 'Office' ? (
@@ -546,11 +568,11 @@ export default function AssignWorkPlace() {
                       <div className={`absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full border-2 border-[#162D50] ${selectedStaff.onboardingStatus === 'Active' ? 'bg-green-400' : 'bg-amber-400'}`} />
                     </div>
                     <div className="flex-1 min-w-0 pb-1">
-                      <p className="text-xs text-white/40 font-mono mb-1 tracking-widest">配属先詳細 · ASSIGNMENT DETAILS</p>
+                      <p className="text-xs text-white/40 font-mono mb-1 tracking-widest">配属先詳細</p>
                       <h2 className="text-2xl font-bold text-white leading-tight">{selectedStaff.romajiName}</h2>
                       <p className="text-sm text-white/60">{selectedStaff.katakanaName}</p>
                       <div className="flex flex-wrap gap-2 mt-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/10 text-white/80">{selectedStaff.staffType || selectedStaff.joiningType || 'Haken Staff'}</span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/10 text-white/80">{translateStaffType(selectedStaff.staffType || selectedStaff.joiningType || 'Haken Staff')}</span>
                         {selectedStaff.nationality && <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/10 text-white/80">{selectedStaff.nationality}</span>}
                         <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${currentWorkPlaces.length > 0 ? 'bg-green-500/20 text-green-300 border border-green-400/20' : 'bg-amber-500/20 text-amber-300 border border-amber-400/20'}`}>
                           {currentWorkPlaces.length > 0 ? `配属済 · ${currentWorkPlaces.map(translateWorkPlace).join(', ')}` : '未配属'}
@@ -914,7 +936,7 @@ export default function AssignWorkPlace() {
                                           <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-blue-100 text-blue-700 border border-blue-200">マッチ</span>
                                         )}
                                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                                          {active ? '契約中' : p.status}
+                                          {active ? '契約中' : translatePartnerStatus(p.status)}
                                         </span>
                                         {sel && <CheckCircle2 className="w-4 h-4 text-[#162D50]" />}
                                       </div>
@@ -924,7 +946,7 @@ export default function AssignWorkPlace() {
                                     <div className="mt-2 ml-10 flex flex-wrap gap-1">
                                       {matchingCats.map((cat, i) => (
                                         <span key={i} className={`text-[9px] px-1.5 py-0.5 rounded font-medium ${isMatch ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>
-                                          {cat}
+                                          {translateDepartment(translateWorkPlace(cat))}
                                         </span>
                                       ))}
                                     </div>
@@ -1052,10 +1074,10 @@ export default function AssignWorkPlace() {
                   </div>
                   <div className="flex-1 min-w-0 pb-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${_isActive ? 'bg-green-400/20 text-green-300' : 'bg-amber-400/20 text-amber-300'}`}>{_status}</span>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-white/70">{viewStaff.staffType || viewStaff.joiningType || 'Haken Staff'}</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${_isActive ? 'bg-green-400/20 text-green-300' : 'bg-amber-400/20 text-amber-300'}`}>{translateOnboardingStatus(_status)}</span>
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 text-white/70">{translateStaffType(viewStaff.staffType || viewStaff.joiningType || 'Haken Staff')}</span>
                     </div>
-                    <h2 className="text-2xl font-bold text-white leading-tight">{viewStaff.romajiName || 'N/A'}</h2>
+                    <h2 className="text-2xl font-bold text-white leading-tight">{viewStaff.romajiName || '—'}</h2>
                     <p className="text-sm text-white/60">{viewStaff.katakanaName || ''}</p>
                     <p className="text-xs font-mono text-white/40 mt-1">ID: #{viewStaff._id?.slice(-8).toUpperCase()}</p>
                   </div>
@@ -1089,7 +1111,7 @@ export default function AssignWorkPlace() {
                           { icon: Mail, cls: 'text-blue-500 bg-blue-50', label: 'メールアドレス', value: viewStaff.email || '—' },
                           { icon: Phone, cls: 'text-green-500 bg-green-50', label: '電話番号', value: viewStaff.phone || '—' },
                           { icon: Calendar, cls: 'text-orange-500 bg-orange-50', label: '入社日', value: viewStaff.joinDate ? new Date(viewStaff.joinDate).toLocaleDateString('ja-JP') : '—' },
-                          { icon: Briefcase, cls: 'text-purple-500 bg-purple-50', label: 'スタッフ種別', value: viewStaff.staffType || viewStaff.joiningType || '派遣スタッフ' },
+                          { icon: Briefcase, cls: 'text-purple-500 bg-purple-50', label: 'スタッフ種別', value: translateStaffType(viewStaff.staffType || viewStaff.joiningType) || '派遣スタッフ' },
                         ].map(({ icon: Icon, cls, label, value }) => (
                           <div key={label} className="flex items-center gap-3">
                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${cls.split(' ')[1]}`}>

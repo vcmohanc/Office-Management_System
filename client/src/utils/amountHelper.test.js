@@ -16,13 +16,13 @@ describe('validateExpenseAmount', () => {
   it('returns false and error message when entered amount is greater than suggested amount', () => {
     const result = validateExpenseAmount(5000, 4530);
     expect(result.isValid).toBe(false);
-    expect(result.message).toBe('Entered amount exceeds the suggested amount of ¥4,530');
+    expect(result.message).toBe('入力金額が目安金額（¥4,530）を超えています');
   });
 
   it('handles string inputs and strips formatting/commas', () => {
     const result = validateExpenseAmount('5,000', '4,530');
     expect(result.isValid).toBe(false);
-    expect(result.message).toBe('Entered amount exceeds the suggested amount of ¥4,530');
+    expect(result.message).toBe('入力金額が目安金額（¥4,530）を超えています');
     
     const validResult = validateExpenseAmount('4,000', '4,530');
     expect(validResult.isValid).toBe(true);

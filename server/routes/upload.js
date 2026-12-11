@@ -144,7 +144,7 @@ router.post('/', uploadLimiter, requireRole('admin', 'account', 'support'), (req
         return res.status(400).json({ message: 'アップロードされたファイルの検証に失敗しました。ファイルが破損していないか確認してください。', failed });
       }
 
-      const response = { message: 'Files uploaded successfully', fileNames: succeeded };
+      const response = { message: 'ファイルをアップロードしました', fileNames: succeeded };
       if (failed.length > 0) response.warnings = failed;
 
       res.json(response);

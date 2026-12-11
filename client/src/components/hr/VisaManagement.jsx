@@ -2,6 +2,22 @@ import React, { useState, useEffect } from 'react';
 import { Search, Filter, Download, MoreVertical, Printer } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
 
+// 表示用の日本語ラベル（DBに保存される値はそのまま）
+const VISA_STATUS_LABELS = {
+  'Renewal In Progress': '更新申請中',
+  'Employment Visa': '就労ビザ',
+  'Work Permit': '就労許可',
+  'Active': '有効',
+  'Expired': '期限切れ',
+  'Expiring Soon': '期限切れ間近',
+};
+const VISA_APP_STATUS_LABELS = {
+  'Not Applied': '未申請',
+  'Applied': '申請済',
+  'Waiting for Visa': 'ビザ待ち',
+};
+const visaStatusLabel = (v) => VISA_STATUS_LABELS[v] || v;
+const visaAppStatusLabel = (v) => VISA_APP_STATUS_LABELS[v] || v;
 
 export default function VisaManagement() {
   const [employees, setEmployees] = useState([]);
@@ -86,7 +102,7 @@ export default function VisaManagement() {
       });
 
       if (!renewalRes.ok) {
-        throw new Error('Failed to save visa renewal record');
+        throw new Error('ビザ更新履歴を保存できませんでした');
       }
 
       // Also update the local state to reflect the new primary visa info
@@ -156,7 +172,7 @@ export default function VisaManagement() {
           <td>${emp.staffType || '未設定'}</td>
           <td>${Array.isArray(emp.assignedWorkPlace) ? emp.assignedWorkPlace.join(', ') : (emp.assignedWorkPlace || '未設定')}</td>
           <td>${emp.nationality || '未設定'}</td>
-          <td>${emp.visaStatus || '就労ビザ'}</td>
+          <td>${visaStatusLabel(emp.visaStatus) || '就労ビザ'}</td>
           <td>${expiry}</td>
           <td>${jpAppStatus}</td>
           <td><span style="color:${statusColor};font-weight:700">${jpStatus}</span></td>
@@ -164,10 +180,10 @@ export default function VisaManagement() {
     }).join('');
 
     const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="ja">
 <head>
   <meta charset="UTF-8"/>
-  <title>Visa Management Report</title>
+  <title>ビザ管理レポート</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 32px; color: #1e293b; }
     h1 { font-size: 20px; margin: 0 0 4px; color: #162d50; }
@@ -182,7 +198,7 @@ export default function VisaManagement() {
 </head>
 <body>
   <div style="display:flex; align-items:center; border-bottom:2px solid #162d50; padding-bottom:10px; margin-bottom:20px;">
-    <img src="${window.location.origin}/vegeicon.png" alt="Logo" style="height:40px; margin-right:15px;" />
+    <img src="${window.location.origin}/vegeicon.png" alt="ロゴ" style="height:40px; margin-right:15px;" />
     <h1 style="margin:0; border:none; font-size:24px; color:#162d50;">ビザ管理レポート</h1>
   </div>
   <p class="sub">出力日: ${new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
@@ -228,14 +244,14 @@ export default function VisaManagement() {
         return [
           idx + 1,
           `"#${employee._id?.slice(-6).toUpperCase() || ''}"`,
-          `"${employee.romajiName || 'N/A'}"`,
-          `"${employee.staffType || 'N/A'}"`,
-          `"${Array.isArray(employee.assignedWorkPlace) ? employee.assignedWorkPlace.join(', ') : (employee.assignedWorkPlace || 'N/A')}"`,
-          `"${employee.nationality || 'N/A'}"`,
-          `"${employee.visaStatus || 'Employment Visa'}"`,
-          employee.visaEndDate ? new Date(employee.visaEndDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A',
-          `"${employee.visaAppStatus || 'Not Applied'}"`,
-          `"${status}"`
+          `"${employee.romajiName || '—'}"`,
+          `"${employee.staffType || '—'}"`,
+          `"${Array.isArray(employee.assignedWorkPlace) ? employee.assignedWorkPlace.join(', ') : (employee.assignedWorkPlace || '—')}"`,
+          `"${employee.nationality || '—'}"`,
+          `"${visaStatusLabel(employee.visaStatus || 'Employment Visa')}"`,
+          employee.visaEndDate ? new Date(employee.visaEndDate).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
+          `"${visaAppStatusLabel(employee.visaAppStatus || 'Not Applied')}"`,
+          `"${visaStatusLabel(status)}"`
         ];
       });
 
@@ -243,7 +259,7 @@ export default function VisaManagement() {
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `Visa_Management_Report_${new Date().toISOString().split('T')[0]}.csv`;
+      link.download = `ビザ管理レポート_${new Date().toISOString().split('T')[0]}.csv`;
       link.click();
     } catch (err) {
       console.error('Error generating CSV:', err);
@@ -380,13 +396,13 @@ export default function VisaManagement() {
                     <tr key={employee._id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                       <td className="py-4 px-4 text-center text-gray-400 text-sm">{idx + 1}</td>
                       <td className="py-4 px-6 text-gray-800 font-medium">#{employee._id?.slice(-6).toUpperCase()}</td>
-                      <td className="py-4 px-6 font-bold text-[#162D50]">{employee.romajiName || 'N/A'}</td>
-                      <td className="py-4 px-6 text-gray-600">{employee.staffType || 'N/A'}</td>
-                      <td className="py-4 px-6 text-gray-600">{Array.isArray(employee.assignedWorkPlace) ? employee.assignedWorkPlace.join(', ') : (employee.assignedWorkPlace || 'N/A')}</td>
-                      <td className="py-4 px-6 text-gray-600">{employee.nationality || 'N/A'}</td>
-                      <td className="py-4 px-6 text-gray-600">{employee.visaステータス || 'Employment Visa'}</td>
+                      <td className="py-4 px-6 font-bold text-[#162D50]">{employee.romajiName || '—'}</td>
+                      <td className="py-4 px-6 text-gray-600">{employee.staffType || '—'}</td>
+                      <td className="py-4 px-6 text-gray-600">{Array.isArray(employee.assignedWorkPlace) ? employee.assignedWorkPlace.join(', ') : (employee.assignedWorkPlace || '—')}</td>
+                      <td className="py-4 px-6 text-gray-600">{employee.nationality || '—'}</td>
+                      <td className="py-4 px-6 text-gray-600">{visaStatusLabel(employee.visaステータス || 'Employment Visa')}</td>
                       <td className="py-4 px-6 text-gray-600">
-                        {employee.visaEndDate ? new Date(employee.visaEndDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}
+                        {employee.visaEndDate ? new Date(employee.visaEndDate).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}
                       </td>
                       <td className="py-4 px-6">
                         <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
@@ -396,7 +412,7 @@ export default function VisaManagement() {
                           employee.visaAppステータス === '拒否' ? 'bg-red-50 text-red-600 border border-red-200' :
                           'bg-gray-50 text-gray-500 border border-gray-200'
                         }`}>
-                          {employee.visaAppステータス || 'Not Applied'}
+                          {visaAppStatusLabel(employee.visaAppステータス || 'Not Applied')}
                         </span>
                       </td>
                       <td className="py-4 px-6">
@@ -469,9 +485,9 @@ export default function VisaManagement() {
                     onChange={(e) => setNewVisaステータス(e.target.value)}
                     className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#162D50] focus:border-[#162D50] outline-none transition-all"
                   >
-                    <option value="Renewal In Progress">Renewal In Progress</option>
-                    <option value="Employment Visa">Active (Employment Visa)</option>
-                    <option value="Work Permit">Active (Work Permit)</option>
+                    <option value="Renewal In Progress">更新申請中</option>
+                    <option value="Employment Visa">有効（就労ビザ）</option>
+                    <option value="Work Permit">有効（就労許可）</option>
                   </select>
                 </div>
 
@@ -482,9 +498,9 @@ export default function VisaManagement() {
                     onChange={handleAppステータスChange}
                     className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#162D50] focus:border-[#162D50] outline-none transition-all"
                   >
-                    <option value="Not Applied">Not Applied</option>
-                    <option value="Applied">Applied</option>
-                    <option value="Waiting for Visa">Waiting for Visa</option>
+                    <option value="Not Applied">未申請</option>
+                    <option value="Applied">申請済</option>
+                    <option value="Waiting for Visa">ビザ待ち</option>
                     <option value="承認済">承認済</option>
                     <option value="拒否">拒否</option>
                   </select>

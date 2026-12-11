@@ -51,7 +51,7 @@ export default function ResignationDetailModal({ isOpen, onClose, resignation })
               <User className="w-8 h-8" />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-gray-800">{emp.romajiName || 'Unknown'}</h3>
+              <h3 className="text-xl font-bold text-gray-800">{emp.romajiName || '不明'}</h3>
               <p className="text-sm text-gray-500 font-medium mt-1">ID: #{emp._id?.slice(-6).toUpperCase()} • {emp.department || '部署未設定'}</p>
             </div>
           </div>

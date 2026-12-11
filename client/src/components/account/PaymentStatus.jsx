@@ -12,7 +12,7 @@ import { PAYMENT_METHODS } from '../../utils/paymentMethodMapping.js';
 import { toastConfirm } from '../../utils/toastConfirm.jsx';
 import { cancelRecord } from '../../utils/recordActions.js';
 import { isApprovedForPayment } from '../../utils/paymentUtils.js';
-import { sortExpenseTypes, isHostCompanyPairing, isFarmParty, PAYMENT_PROCESSING_OPTIONS } from '../../utils/expenseRules.js';
+import { sortExpenseTypes, isHostCompanyPairing, isFarmParty, PAYMENT_PROCESSING_OPTIONS, toJP } from '../../utils/expenseRules.js';
 
 export const getPaymentProcessLabel = (val) => {
   if (!val) return '—';
@@ -23,10 +23,10 @@ export const getPaymentProcessLabel = (val) => {
   if (match) return match.label;
 
   const low = v.toLowerCase();
-  if (low.includes('deduction') || low.includes('控除') || low.includes('天引')) return '給与天引き (Payroll deduction)';
-  if (low.includes('addition') || low.includes('加算') || low.includes('上乗')) return '給与上乗せ (Payroll addition)';
-  if (low.includes('invoice') || low.includes('請求')) return '農家へ請求 (Invoice to farm)';
-  if (low.includes('transfer') || low.includes('振込')) return '銀行振込 (Transfer to person concerned)';
+  if (low.includes('deduction') || low.includes('控除') || low.includes('天引')) return '給与天引き';
+  if (low.includes('addition') || low.includes('加算') || low.includes('上乗')) return '給与上乗せ';
+  if (low.includes('invoice') || low.includes('請求')) return '農家へ請求';
+  if (low.includes('transfer') || low.includes('振込')) return '銀行振込';
   return val;
 };
 
@@ -180,60 +180,60 @@ export const getAgreedTermsConfig = (c) => {
 export const getPaymentMethodsForProcessType = (processType = '', isHost = false) => {
   if (isHost) {
     return [
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-      { value: '小口現金', label: '小口現金 (Petty Cash)' },
-      { value: '小切手', label: '小切手 (Check)' },
-      { value: 'Cash', label: '現金 (Cash)' },
+      { value: '銀行振込', label: '銀行振込' },
+      { value: '小口現金', label: '小口現金' },
+      { value: '小切手', label: '小切手' },
+      { value: 'Cash', label: '現金' },
     ];
   }
 
   const pt = String(processType).trim().toLowerCase();
   if (pt === 'farm_deduction') {
     return [
-      { value: '相殺処理', label: '相殺処理 (Deduct from farm payment)' },
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
+      { value: '相殺処理', label: '相殺処理' },
+      { value: '銀行振込', label: '銀行振込' },
     ];
   }
   if (pt === 'internal_reimbursement') {
     return [
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-      { value: '小口現金', label: '小口現金 (Petty Cash)' },
-      { value: '給与加算', label: '給与加算 (Addition to salary)' },
+      { value: '銀行振込', label: '銀行振込' },
+      { value: '小口現金', label: '小口現金' },
+      { value: '給与加算', label: '給与加算' },
     ];
   }
   if (pt === 'vc_expense') {
     return [
-      { value: '法人カード', label: '法人カード (Corporate Card)' },
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-      { value: '小口現金', label: '小口現金 (Petty Cash)' },
+      { value: '法人カード', label: '法人カード' },
+      { value: '銀行振込', label: '銀行振込' },
+      { value: '小口現金', label: '小口現金' },
     ];
   }
   if (pt === 'salary_deduction' || pt.includes('deduction') || pt.includes('控除')) {
     return [
-      { value: '給与控除', label: '給与控除 (Deduction from salary)' },
+      { value: '給与控除', label: '給与控除' },
     ];
   }
   if (pt === 'salary_addition' || pt.includes('addition') || pt.includes('加算')) {
     return [
-      { value: '給与加算', label: '給与加算 (Addition to salary)' },
-      { value: '給与控除', label: '給与控除 (Payroll Transfer)' },
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
+      { value: '給与加算', label: '給与加算' },
+      { value: '給与控除', label: '給与控除' },
+      { value: '銀行振込', label: '銀行振込' },
     ];
   }
   if (pt === 'client_invoice' || pt.includes('invoice') || pt.includes('請求')) {
     return [
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-      { value: '法人カード', label: '法人カード (Corporate Card)' },
-      { value: '小口現金', label: '小口現金 (Petty Cash)' },
-      { value: '小切手', label: '小切手 (Check)' },
+      { value: '銀行振込', label: '銀行振込' },
+      { value: '法人カード', label: '法人カード' },
+      { value: '小口現金', label: '小口現金' },
+      { value: '小切手', label: '小切手' },
     ];
   }
   if (pt === 'direct_transfer' || pt.includes('transfer') || pt.includes('振込')) {
     return [
-      { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-      { value: '小口現金', label: '小口現金 (Petty Cash)' },
-      { value: '小切手', label: '小切手 (Check)' },
-      { value: 'Cash', label: '現金 (Cash)' },
+      { value: '銀行振込', label: '銀行振込' },
+      { value: '小口現金', label: '小口現金' },
+      { value: '小切手', label: '小切手' },
+      { value: 'Cash', label: '現金' },
     ];
   }
 
@@ -256,10 +256,9 @@ const normalizeCaseRecord = (c, partners = []) => {
     (c.branch_farm_name && Array.isArray(p.workplaceCategories) && p.workplaceCategories.includes(c.branch_farm_name))
   );
 
-  const fallbackFarm = isHost ? 'Hokkaido Fresh Farm Co.' : '';
-  const farmName = c.partner_name || c.partnerName || c.hostCompany || matchedPartner?.partner_name || (c.branch_farm_name && c.branch_farm_name !== 'N/A' ? c.branch_farm_name : '') || fallbackFarm;
-  const farmLocation = (c.location && c.location !== 'N/A' ? c.location : '') || (c.branch_farm_name && c.branch_farm_name !== 'N/A' ? c.branch_farm_name : '') || matchedPartner?.address || matchedPartner?.location || (isHost ? '北海道札幌市 / 農業拠点' : '');
-  const farmIndustry = c.partner_industry || c.partnerIndustry || matchedPartner?.industry || (isHost ? 'Agriculture & Farming (農業・林業)' : '');
+  const farmName = c.partner_name || c.partnerName || c.hostCompany || matchedPartner?.partner_name || (c.branch_farm_name && c.branch_farm_name !== 'N/A' ? c.branch_farm_name : '');
+  const farmLocation = (c.location && c.location !== 'N/A' ? c.location : '') || (c.branch_farm_name && c.branch_farm_name !== 'N/A' ? c.branch_farm_name : '') || matchedPartner?.address || matchedPartner?.location || '';
+  const farmIndustry = c.partner_industry || c.partnerIndustry || matchedPartner?.industry || '';
 
   const rawAdv = String(c.advancer_category || c.advancerCategory || '').trim().toLowerCase();
   let advancerCategory = 'Office';
@@ -324,7 +323,7 @@ const normalizeCaseRecord = (c, partners = []) => {
   };
 };
 
-// 実費・上限・処理金額 for records registered under a limit (処理金額 = MIN(実費, 上限)).
+// 上限のある種別で登録された案件の実費・上限・処理金額（上限は目安。処理金額は実費のまま）
 const LimitedAmountNote = ({ record }) => {
   if (record?.limit_amount == null || record?.actual_amount == null) return null;
   return (
@@ -527,14 +526,14 @@ export default function PaymentStatus() {
 
     const isHostExport = activePaymentTab === 'Host Company';
     const headers = isHostExport
-      ? ['案件ID', '期間', '農場/ホスト企業名', '所在地/拠点', '経費の種類', '残額', 'ステータス', '処理区分']
-      : ['案件ID', '期間', '経費の種類', '残額', 'ステータス', '立替者カテゴリ', 'スタッフ名'];
+      ? ['ケースID', '期間', '農場/ホスト企業名', '所在地/拠点', '費用種別', '残額', 'ステータス', '処理区分']
+      : ['ケースID', '期間', '費用種別', '残額', 'ステータス', '立替者区分', 'スタッフ名'];
     const csvRows = [headers.join(',')];
 
     for (const row of dataToエクスポート) {
       const caseId = `#CAS-${(row._id || '').slice(-6).toUpperCase()}`;
-      const period = `${row.expense期間Start ? new Date(row.expense期間Start).toLocaleDateString() : 'N/A'} - ${row.expense期間End ? new Date(row.expense期間End).toLocaleDateString() : 'N/A'}`;
-      const expenseType = row.expenseType || 'N/A';
+      const period = `${row.expense期間Start ? new Date(row.expense期間Start).toLocaleDateString() : '—'} - ${row.expense期間End ? new Date(row.expense期間End).toLocaleDateString() : '—'}`;
+      const expenseType = getExpenseTypeJapanese(row.expenseType) || '—';
       
       const totalTerms = row.installment_count || (row.installmentPlan ? (row.installmentPlan.match(/\d+/) ? parseInt(row.installmentPlan.match(/\d+/)[0], 10) : 1) : 1);
       const paidTerms = row.paidTerms || 0;
@@ -543,12 +542,12 @@ export default function PaymentStatus() {
       const totalPaid = (baseAmt * Math.min(paidTerms, totalTerms - 1)) + (paidTerms >= totalTerms ? (totalAmt - baseAmt * (totalTerms - 1)) : 0);
       const remainingAmount = Math.max(0, totalAmt - totalPaid);
       
-      const status = row.status || 'N/A';
-      const advancerCategory = row.advancerCategory || 'N/A';
-      const staffName = row.staffName || row.advancerName || 'N/A';
+      const status = getStatusJapanese(row.status) || '—';
+      const advancerCategory = ({ Staff: 'スタッフ', Office: '社内', 'Host Company': 'ホスト会社' })[row.advancerCategory] || row.advancerCategory || '—';
+      const staffName = row.staffName || row.advancerName || '—';
       const farmName = row.farmName || '提携農場';
       const farmLocation = row.farmLocation || '—';
-      const collectionMethod = row.collection_method || row.collectionMethod || row.settlement_method || 'N/A';
+      const collectionMethod = row.collection_method || row.collectionMethod || row.settlement_method || '—';
 
       const csvRow = isHostExport
         ? [
@@ -678,12 +677,12 @@ export default function PaymentStatus() {
         } else {
           allSuccess = false;
           const errorData = await response.json();
-          toast.error(`Error processing case ${currentCase._id}: ${errorData.message}`);
+          toast.error(`案件 ${currentCase._id} の処理に失敗しました: ${errorData.message}`);
         }
       } catch (error) {
         console.error('Error processing settlement:', error);
         allSuccess = false;
-        toast.error(`Network error while processing case ${currentCase._id}`);
+        toast.error(`案件 ${currentCase._id} の処理中に通信エラーが発生しました`);
       }
     }
     
@@ -691,7 +690,7 @@ export default function PaymentStatus() {
     setisSubmitting(false);
     
     if (allSuccess) {
-      toast.success('Settlement processed successfully for all selected cases!');
+      toast.success('選択したすべての案件の精算を記録しました');
       setSelectedCase(null);
       setPaymentMethod('');
       setDeductions(0);
@@ -760,7 +759,7 @@ export default function PaymentStatus() {
       case '完了':
       case 'Completed':
       case 'completed': return '完了';
-      case 'RETURNED_FOR_CORRECTION': return '修正依頼';
+      case 'RETURNED_FOR_CORRECTION': return '差戻し';
       case 'REJECTED': return '却下';
       case 'ON_HOLD': return '保留';
       case 'CANCELLED': return '取消';
@@ -773,16 +772,18 @@ export default function PaymentStatus() {
   const getExpenseTypeJapanese = (type) => {
     switch (type) {
       case 'Postage': return '郵送費';
-      case 'Transportation Expenses / Flight Fare': return '交通費 / 航空券代';
-      case 'Visa Application Fee': return 'ビザ申請費用';
+      case 'Transportation Expenses / Flight Fare': return '交通費・フライト代';
+      case 'Visa Application Fee': return 'ビザ申請代';
       case 'Accommodation cost': return '宿泊費';
       case 'Language Course Fee': return '語学講習費';
       case 'Waiting Dormitory Fee': return '待機寮費';
-      case 'Hospital/ Drugs Expenses': return '病院費/薬代';
-      case 'Equipment / Consumable Items': return '備品/消耗品代';
+      case 'Hospital/ Drugs Expenses': return '病院代';
+      case 'Equipment / Consumable Items': return '備品';
       case 'Wifi': return 'WIFI';
       case 'Travel': return '交通費';
       case 'Advances': return '立替金';
+      case 'Claim': return '経費精算';
+      case 'N/A': return '—';
       case 'Others':
       case 'others': return 'その他';
       default:
@@ -932,8 +933,8 @@ export default function PaymentStatus() {
           doc.setFont('Kosugi', 'normal');
           doc.setFontSize(fs(6.5));
           doc.setTextColor(180, 200, 230);
-          doc.text('Office Management System — Confidential', 10, pageHeight - 2.8);
-          const pg = `Page ${doc.getNumberOfPages()}`;
+          doc.text('オフィス管理システム — 社外秘', 10, pageHeight - 2.8);
+          const pg = `${doc.getNumberOfPages()} ページ`;
           doc.text(pg, pageWidth - 10 - doc.getTextWidth(pg), pageHeight - 2.8);
         };
 
@@ -949,9 +950,9 @@ export default function PaymentStatus() {
         doc.setFont('Kosugi', 'normal');
         doc.setFontSize(fs(13));
         doc.setTextColor(255, 255, 255);
-        doc.text('OFFICE MANAGEMENT SYSTEM', 11 + Math.round(headerH * 0.7) + 3, headerH * 0.42);
+        doc.text('オフィス管理システム', 11 + Math.round(headerH * 0.7) + 3, headerH * 0.42);
 
-        const title = isHostCase ? 'Farm Case Settlement Ledger' : (selectedCase.advancerCategory === 'Staff' ? 'Reimbursement Receipt' : 'Settlement Ledger');
+        const title = isHostCase ? 'ホスト会社・農場精算台帳' : (selectedCase.advancerCategory === 'Staff' ? '経費精算領収書' : '精算台帳');
         doc.setFont('Kosugi', 'normal');
         doc.setFontSize(fs(8));
         doc.setTextColor(180, 200, 230);
@@ -959,10 +960,10 @@ export default function PaymentStatus() {
 
         doc.setFontSize(fs(7));
         doc.setTextColor(200, 215, 240);
-        const dateStr = `Generated: ${new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })}`;
+        const dateStr = `生成日: ${new Date().toLocaleDateString('ja-JP')}`;
         doc.text(dateStr, pageWidth - 10 - doc.getTextWidth(dateStr), headerH * 0.42);
         
-        const caseStr = selectedBatchCases.length === 1 ? `Case: #${selectedBatchCases[0]._id.slice(-6).toUpperCase()}` : `${selectedBatchCases.length} Cases Selected`;
+        const caseStr = selectedBatchCases.length === 1 ? `案件: #${selectedBatchCases[0]._id.slice(-6).toUpperCase()}` : `${selectedBatchCases.length} 件選択中`;
         doc.text(caseStr, pageWidth - 10 - doc.getTextWidth(caseStr), headerH * 0.78);
 
         const statusTop = headerH;
@@ -977,12 +978,12 @@ export default function PaymentStatus() {
         doc.setFont('Kosugi', 'normal');
         doc.setFontSize(fs(9.5));
         doc.setTextColor(22, 163, 74);
-        doc.text(`ステータス: 保留中 Settlement`, 11, statusMidY);
+        doc.text(`ステータス: 精算保留中`, 11, statusMidY);
 
         doc.setFont('Kosugi', 'normal');
         doc.setFontSize(fs(8.5));
         doc.setTextColor(...primaryColor);
-        const remStr = `Net Payable: JPY ${batchTotalNextPayment.toLocaleString()}`;
+        const remStr = `差引支払額: ${batchTotalNextPayment.toLocaleString()} 円`;
         doc.text(remStr, pageWidth - 10 - doc.getTextWidth(remStr), statusMidY);
 
         let curY = statusTop + statusH + gap(3);
@@ -1012,16 +1013,16 @@ export default function PaymentStatus() {
         doc.setFont('Kosugi', 'normal');
         doc.setFontSize(fs(8.5));
         doc.setTextColor(...primaryColor);
-        doc.text('HEADER DETAILS', 10, curY);
+        doc.text('基本情報', 10, curY);
 
         autoTable(doc, {
           startY: curY + titleGap,
           margin,
-          head: [isHostCase ? ['Farm / Host Company', 'Location / Branch', 'Base Claim 金額'] : ['Payee', 'Payee ID', 'Base Claim 金額']],
+          head: [isHostCase ? ['農場 / ホスト企業', '所在地 / 拠点', '基本金額'] : ['支払先', '支払先ID', '基本金額']],
           body: [[
-            isHostCase ? (selectedCase.farmName || '提携農場') : (selectedCase.staffName || selectedCase.advancerName || 'N/A'),
-            isHostCase ? (selectedCase.farmLocation || '—') : (selectedCase.staffId || 'N/A'),
-            `JPY ${batchTotalBaseClaim.toLocaleString()}`
+            isHostCase ? (selectedCase.farmName || '提携農場') : (selectedCase.staffName || selectedCase.advancerName || '—'),
+            isHostCase ? (selectedCase.farmLocation || '—') : (selectedCase.staffId || '—'),
+            `${batchTotalBaseClaim.toLocaleString()} 円`
           ]],
           theme: 'grid',
           styles: sharedStyles,
@@ -1033,7 +1034,7 @@ export default function PaymentStatus() {
         doc.setFont('Kosugi', 'normal');
         doc.setFontSize(fs(8.5));
         doc.setTextColor(...primaryColor);
-        doc.text('ITEMIZED CLAIMS', 10, curY);
+        doc.text('内訳', 10, curY);
 
         const itemsBody = selectedBatchCases.map((c, idx) => {
           const totalTerms = c.installment_count || (c.installmentPlan ? (c.installmentPlan.match(/\d+/) ? parseInt(c.installmentPlan.match(/\d+/)[0], 10) : 1) : 1);
@@ -1041,16 +1042,16 @@ export default function PaymentStatus() {
           return [
             String(idx + 1).padStart(2, '0'),
             `#${c._id.slice(-6).toUpperCase()}`,
-            c.expenseType || 'General Expense',
+            getExpenseTypeJapanese(c.expenseType) || '一般経費',
             new Date(c.expense期間Start || c.createdAt).toLocaleDateString(),
-            `JPY ${claimAmt.toLocaleString()}`
+            `${claimAmt.toLocaleString()} 円`
           ];
         });
 
         autoTable(doc, {
           startY: curY + titleGap,
           margin,
-          head: [['No.', 'Claim ID', 'Type', '日付', '金額']],
+          head: [['No.', 'ケースID', '費用種別', '日付', '金額']],
           body: itemsBody,
           theme: 'grid',
           styles: sharedStyles,
@@ -1064,17 +1065,17 @@ export default function PaymentStatus() {
           doc.setFont('Kosugi', 'normal');
           doc.setFontSize(fs(8.5));
           doc.setTextColor(...primaryColor);
-          doc.text('AGREED TERMS', 10, curY);
+          doc.text('合意条件', 10, curY);
 
           autoTable(doc, {
             startY: curY + titleGap,
             margin,
-            head: [['Collection Method', 'Installment Plan', selectedCaseTotalTerms > 1 ? 'Start Month' : 'Settlement Month', 'Current Term']],
+            head: [['回収方法', '分割プラン', selectedCaseTotalTerms > 1 ? '回収開始月' : '精算月', '今回']],
             body: [[
               selectedCase.collection_method || selectedCase.collectionMethod || '—',
               selectedCase.installment_plan || selectedCase.installmentPlan || (selectedCaseTotalTerms > 1 ? `${selectedCaseTotalTerms}回払い` : '一括払い'),
               (selectedCase.collection_start_month && selectedCase.collection_start_month !== 'TBD') ? selectedCase.collection_start_month : (selectedCase.payroll_month || '—'),
-              selectedCaseTotalTerms > 1 ? `Term ${selectedCaseCurrentTerm} of ${selectedCaseTotalTerms}` : '1 / 1'
+              selectedCaseTotalTerms > 1 ? `第 ${selectedCaseCurrentTerm} 回 / 全 ${selectedCaseTotalTerms} 回` : '1 / 1'
             ]],
             theme: 'grid',
             styles: sharedStyles,
@@ -1087,19 +1088,19 @@ export default function PaymentStatus() {
           doc.setFont('Kosugi', 'normal');
           doc.setFontSize(fs(8.5));
           doc.setTextColor(...primaryColor);
-          doc.text('TRANSACTION DETAILS', 10, curY);
+          doc.text('取引詳細', 10, curY);
 
           let txHead = [];
           if (paymentMethod === '給与振込' || paymentMethod === '給与控除' || paymentMethod === 'Pay in Salary' || paymentMethod === 'Payroll Deduction') {
-            txHead = ['日付', '支払方法', '給与期間', 'Ref いいえ.', 'Net Payable'];
+            txHead = ['日付', '支払方法', '給与期間', '取引参照番号', '差引支払額'];
           } else if (paymentMethod === '小切手' || paymentMethod === 'Company Check') {
-            txHead = ['日付', '支払方法', '小切手番号', '送付先', 'Ref いいえ.', 'Net Payable'];
+            txHead = ['日付', '支払方法', '小切手番号', '送付先', '取引参照番号', '差引支払額'];
           } else if (paymentMethod === '法人カード' || paymentMethod === 'Corporate Card') {
-            txHead = ['日付', '支払方法', 'カード末4桁', 'カード名義', 'Ref いいえ.', 'Net Payable'];
+            txHead = ['日付', '支払方法', 'カード末4桁', 'カード名義', '取引参照番号', '差引支払額'];
           } else if (paymentMethod === 'Cash' || paymentMethod === '小口現金') {
-            txHead = ['日付', '支払方法', '受取人名', 'Ref いいえ.', 'Net Payable'];
+            txHead = ['日付', '支払方法', '受取人名', '取引参照番号', '差引支払額'];
           } else {
-            txHead = ['日付', '支払方法', '銀行', '支店', '口座番号', 'Ref いいえ.', 'Net Payable'];
+            txHead = ['日付', '支払方法', '銀行', '支店', '口座番号', '取引参照番号', '差引支払額'];
           }
 
           let txRow = [
@@ -1122,7 +1123,7 @@ export default function PaymentStatus() {
             txRow.push(dest.bankName || dest.bank_name || '—', dest.branchCode || dest.branch_code || '—', dest.accountNumber || dest.account_number || '—', refいいえ);
           }
 
-          txRow.push(`JPY ${batchTotalNextPayment.toLocaleString()}`);
+          txRow.push(`${batchTotalNextPayment.toLocaleString()} 円`);
 
           autoTable(doc, {
             startY: curY + titleGap,
@@ -1153,7 +1154,7 @@ export default function PaymentStatus() {
 
       } catch (err) {
         console.error('Error generating PDF:', err);
-        toast.error('Failed to generate PDF: ' + (err.message || 'Unknown error'));
+        toast.error('PDFを作成できませんでした: ' + (err.message || '不明なエラー'));
       }
     };
 
@@ -1212,7 +1213,7 @@ export default function PaymentStatus() {
               <div className="flex md:flex-col items-end justify-between md:justify-center border-t md:border-t-0 md:border-l border-emerald-200 pt-3 md:pt-0 md:pl-6">
                 <div className="text-xs text-gray-500">取引ペアリング</div>
                 <div className="text-sm font-bold text-[#162D50]">
-                  {selectedCase.advancer_category || selectedCase.advancerCategory || 'VC'} ↔ {selectedCase.bearing_party || selectedCase.bearingParty || 'Farm'}
+                  {toJP(selectedCase.advancer_category || selectedCase.advancerCategory) || 'VC'} ↔ {toJP(selectedCase.bearing_party || selectedCase.bearingParty) || '農家'}
                 </div>
                 <div className="text-[11px] text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded mt-1 font-medium">
                   ホスト会社直接精算
@@ -1233,7 +1234,7 @@ export default function PaymentStatus() {
             <div className="flex-1">
               <label className="block text-xs font-bold text-gray-600 mb-1">検索</label>
               <div className="relative">
-                <input type="text" placeholder={isHostCase ? "案件ID、農場名、拠点を検索..." : "案件ID、スタッフ名を検索..."} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
+                <input type="text" placeholder={isHostCase ? "ケースID、農場名、拠点を検索..." : "ケースID、スタッフ名を検索..."} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
                 <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
               </div>
             </div>
@@ -1250,7 +1251,7 @@ export default function PaymentStatus() {
               </div>
             </div>
             <div className="w-full sm:w-44">
-              <label className="block text-xs font-bold text-gray-600 mb-1">経費の種類</label>
+              <label className="block text-xs font-bold text-gray-600 mb-1">費用種別</label>
               <div className="relative">
                 <select value={expenseTypeFilter} onChange={e => setExpenseTypeFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
                   <option value="すべての種類">すべての種類</option>
@@ -1325,7 +1326,7 @@ export default function PaymentStatus() {
                   <div className="text-xs text-gray-500 mb-1">{getExpenseTypeJapanese(c.expenseType)}</div>
                   <div className="flex justify-between items-center mb-2">
                     <span className="text-xs text-gray-400">
-                      {c.expense期間Start ? new Date(c.expense期間Start).toLocaleDateString() : 'N/A'} - {c.expense期間End ? new Date(c.expense期間End).toLocaleDateString() : 'N/A'}
+                      {c.expense期間Start ? new Date(c.expense期間Start).toLocaleDateString() : '—'} - {c.expense期間End ? new Date(c.expense期間End).toLocaleDateString() : '—'}
                     </span>
                     <span className="font-bold text-[#162D50] text-sm">
                       {c.currency === 'JPY' ? '¥' : '$'}{Math.round(get残りBalance(c)).toLocaleString()}
@@ -1351,10 +1352,10 @@ export default function PaymentStatus() {
                       onChange={(e) => handleSelectAllCases(e, filteredPersonCases)}
                     />
                   </th>
-                  <th className="py-3 px-6">案件ID</th>
+                  <th className="py-3 px-6">ケースID</th>
                   <th className="py-3 px-6">期間</th>
                   {isHostCase && <th className="py-3 px-6">農場名 / 拠点</th>}
-                  <th className="py-3 px-6">経費の種類</th>
+                  <th className="py-3 px-6">費用種別</th>
                   <th className="py-3 px-6">残額</th>
                   <th className="py-3 px-6">ステータス</th>
                   <th className="py-3 px-6 text-right">アクション</th>
@@ -1375,7 +1376,7 @@ export default function PaymentStatus() {
                       />
                     </td>
                     <td className="py-4 px-6 font-medium text-[#162D50]">#CAS-{c._id.slice(-6).toUpperCase()}</td>
-                    <td className="py-4 px-6 text-gray-600">{c.expense期間Start ? new Date(c.expense期間Start).toLocaleDateString() : 'N/A'} - {c.expense期間End ? new Date(c.expense期間End).toLocaleDateString() : 'N/A'}</td>
+                    <td className="py-4 px-6 text-gray-600">{c.expense期間Start ? new Date(c.expense期間Start).toLocaleDateString() : '—'} - {c.expense期間End ? new Date(c.expense期間End).toLocaleDateString() : '—'}</td>
                     {isHostCase && (
                       <td className="py-4 px-6">
                         <div className="font-semibold text-gray-800 text-xs flex items-center gap-1">
@@ -1424,9 +1425,9 @@ export default function PaymentStatus() {
             {/* Print-only: navy banner header matching OMS report style */}
             <div className="hidden print:flex -mx-4 -mt-4 mb-6 items-center justify-between bg-[#162D50] px-6 py-3">
               <div className="flex items-center gap-3">
-                <img src={vegeiconBase64} alt="Logo" className="h-9 w-9 object-contain" />
+                <img src={vegeiconBase64} alt="ロゴ" className="h-9 w-9 object-contain" />
                 <div>
-                  <div className="text-white font-bold tracking-[0.25em] uppercase text-sm">OFFICE MANAGEMENT SYSTEM</div>
+                  <div className="text-white font-bold tracking-[0.25em] uppercase text-sm">オフィス管理システム</div>
                   <div className="text-[#B0C4DE] text-[10px] tracking-widest mt-0.5">
                     {isHostCase ? 'ホスト会社・農場精算台帳' : (selectedCase.advancerCategory === 'Staff' ? '経費精算領収書' : '精算台帳')}
                   </div>
@@ -1451,7 +1452,7 @@ export default function PaymentStatus() {
                 </button>
               </div>
               <div className="flex justify-center mb-3">
-                <img src={vegeiconBase64} alt="Logo" className="h-14 w-14 object-contain" />
+                <img src={vegeiconBase64} alt="ロゴ" className="h-14 w-14 object-contain" />
               </div>
               <h3 className="text-2xl font-bold tracking-widest uppercase mb-2">
                 {isHostCase ? 'ホスト会社・農場精算台帳' : (selectedCase.advancerCategory === 'Staff' ? '経費精算領収書' : '精算台帳')}
@@ -1463,7 +1464,7 @@ export default function PaymentStatus() {
             
             <form className="space-y-8 print:space-y-4" onSubmit={async (e) => {
               e.preventDefault();
-              const confirm = await toastConfirm("Are you sure you want to record this payment?");
+              const confirm = await toastConfirm("この支払いを記録してもよろしいですか？");
               if (confirm) {
                 setIsConfirmed(true);
                 setTimeout(() => handleFormSubmit(e, true), 0);
@@ -1476,7 +1477,7 @@ export default function PaymentStatus() {
                     {isHostCase ? '対象農場 / ホスト企業' : (selectedCase.advancerCategory === 'Staff' ? '従業員' : '支払先')}
                   </label>
                   <div className="font-mono text-xl">
-                    {isHostCase ? (selectedCase.farmName || '提携農場') : (selectedCase.staffName || selectedCase.advancerName || 'N/A')}
+                    {isHostCase ? (selectedCase.farmName || '提携農場') : (selectedCase.staffName || selectedCase.advancerName || '—')}
                   </div>
                   {isHostCase ? (
                     <div className="font-mono text-xs text-gray-500 mt-1 flex items-center gap-1">
@@ -1488,7 +1489,7 @@ export default function PaymentStatus() {
                   )}
                 </div>
                 <div className="text-right">
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">基本請求金額</label>
+                  <label className="block text-xs font-bold uppercase tracking-widest mb-1 text-gray-500">基本金額</label>
                   <div className="font-mono text-2xl">¥ {batchTotalBaseClaim.toLocaleString()}</div>
                 </div>
               </div>
@@ -1498,8 +1499,8 @@ export default function PaymentStatus() {
                 <div className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-6 print:mb-2">内訳</div>
                 <div className="grid grid-cols-12 gap-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-4 border-b border-gray-200 pb-2">
                   <div className="col-span-1">No.</div>
-                  <div className="col-span-3">請求ID</div>
-                  <div className="col-span-4">タイプ</div>
+                  <div className="col-span-3">ケースID</div>
+                  <div className="col-span-4">費用種別</div>
                   <div className="col-span-2">日付</div>
                   <div className="col-span-2 text-right">金額</div>
                 </div>
@@ -1515,7 +1516,7 @@ export default function PaymentStatus() {
                       <div key={c._id} className="grid grid-cols-12 gap-4 text-sm items-center">
                         <div className="col-span-1 font-mono text-gray-500">{String(idx + 1).padStart(2, '0')}</div>
                         <div className="col-span-3 font-mono">#{c._id.slice(-6).toUpperCase()}</div>
-                        <div className="col-span-4 truncate font-medium">{getExpenseTypeJapanese(c.expenseType) || 'General Expense'}</div>
+                        <div className="col-span-4 truncate font-medium">{getExpenseTypeJapanese(c.expenseType) || '一般経費'}</div>
                         <div className="col-span-2 font-mono text-gray-500 text-xs">
                           {new Date(c.expense期間Start || c.createdAt).toLocaleDateString()}
                         </div>
@@ -1539,7 +1540,7 @@ export default function PaymentStatus() {
                       <div key={c._id} className="rounded border border-gray-200 bg-gray-50 p-3 print:p-2">
                         {/* Case ID header row */}
                         <div className="flex items-center gap-2 mb-3 pb-2 border-b border-dashed border-gray-300">
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">案件ID</span>
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">ケースID</span>
                           <span className="font-mono text-sm font-bold text-[#162D50]">
                             {c.case_id || c.caseId || ('#' + c._id.slice(-6).toUpperCase())}
                           </span>
@@ -1848,7 +1849,7 @@ export default function PaymentStatus() {
                         value={transactionRefId} 
                         onChange={(e) => setTransactionRefId(e.target.value)} 
                         className="w-full border border-gray-400 bg-white/70 rounded-none px-4 py-2.5 text-gray-700 focus:ring-2 focus:ring-[#162D50] focus:border-[#162D50] outline-none font-mono text-sm" 
-                        placeholder="Optional"
+                        placeholder="任意"
                       />
                     </div>
                     <div className="flex-1">
@@ -1922,7 +1923,7 @@ export default function PaymentStatus() {
                   </div>
                 </div>
                 <div className="mt-4 text-right text-[10px] text-gray-400 font-mono">
-                  発行日: {new Date().toLocaleDateString('ja-JP')} &nbsp;|&nbsp; Office Management System
+                  発行日: {new Date().toLocaleDateString('ja-JP')} &nbsp;|&nbsp; オフィス管理システム
                 </div>
               </div>
             </form>
@@ -1952,7 +1953,7 @@ export default function PaymentStatus() {
             <div className="flex items-center border border-gray-300 rounded-md px-3 py-2 bg-white text-sm text-gray-700">
               <Calendar className="w-4 h-4 mr-2 text-gray-500" />
               <span>
-                {new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                {new Date(new Date().getFullYear(), new Date().getMonth(), 1).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' })} - {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric', year: 'numeric' })}
               </span>
             </div>
             <button onClick={() => handleエクスポート(cases)} className="flex items-center bg-[#162D50] text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-[#0f1f38] transition-colors shadow-sm">
@@ -2000,10 +2001,10 @@ export default function PaymentStatus() {
             <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">保留中の調整</h3>
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-3xl font-bold text-[#162D50]">{pendingCount} items</p>
+                <p className="text-3xl font-bold text-[#162D50]">{pendingCount} 件</p>
                 <div className="flex items-center mt-2 text-xs text-yellow-600 font-medium">
-                  Requires review before
-                  <br />export
+                  エクスポート前に
+                  <br />確認が必要です
                 </div>
               </div>
               <div className="flex flex-col justify-between h-full items-end">
@@ -2017,10 +2018,10 @@ export default function PaymentStatus() {
             <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">不渡り</h3>
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-3xl font-bold text-red-600">{processingCount} items</p>
+                <p className="text-3xl font-bold text-red-600">{processingCount} 件</p>
                 <div className="flex items-center mt-2 text-xs text-red-500 font-medium">
-                  Requires immediate
-                  <br />resolution
+                  早急な
+                  <br />対応が必要です
                 </div>
               </div>
               <div className="flex flex-col justify-between h-full items-end">
@@ -2037,7 +2038,7 @@ export default function PaymentStatus() {
           <div className="p-4 border-b border-gray-200 flex justify-between items-center">
             <div className="flex items-center space-x-2">
               <button className="flex items-center px-4 py-1.5 bg-[#162D50] text-white rounded-full text-sm font-medium">
-                Active Installments <span className="ml-2 bg-blue-900 text-white px-2 rounded-full text-xs opacity-80">{pendingCount + processingCount}</span>
+                分割払い中 <span className="ml-2 bg-blue-900 text-white px-2 rounded-full text-xs opacity-80">{pendingCount + processingCount}</span>
               </button>
               <button className="flex items-center px-4 py-1.5 text-gray-500 hover:bg-gray-100 rounded-full text-sm font-medium">
                 完了 <span className="ml-2 bg-gray-200 text-gray-600 px-2 rounded-full text-xs">{completedCount}</span>
@@ -2056,7 +2057,7 @@ export default function PaymentStatus() {
               </div>
             </div>
             <div className="text-sm text-gray-500">
-              Total: {tabCases.length} items
+              合計: {tabCases.length} 件
             </div>
           </div>
 
@@ -2064,11 +2065,11 @@ export default function PaymentStatus() {
           <div className="p-3 bg-[#F8F9FA] border-b border-gray-200 flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-              <input type="text" placeholder="検索 installments by スタッフID or Name..." className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-gray-300" />
+              <input type="text" placeholder="スタッフID・氏名で分割払いを検索..." className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-md text-sm focus:outline-none focus:border-gray-300" />
             </div>
             <div className="relative w-full sm:w-44">
               <select className="w-full pl-3 pr-8 py-2 border border-gray-200 rounded-md text-sm appearance-none focus:outline-none focus:border-gray-300 text-gray-600">
-                <option>カテゴリでフィルタリング</option>
+                <option>立替者区分でフィルタリング</option>
               </select>
               <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
@@ -2084,18 +2085,18 @@ export default function PaymentStatus() {
                 <th className="py-3 px-4 w-10">
                   <input type="checkbox" className="rounded border-gray-300" />
                 </th>
-                <th className="py-3 px-4">スタッフID & Name</th>
+                <th className="py-3 px-4">スタッフID・氏名</th>
                 <th className="py-3 px-4">支払条件</th>
                 <th className="py-3 px-4 w-32">進捗</th>
                 <th className="py-3 px-4">次回支払日</th>
                 <th className="py-3 px-4 text-center">不渡り</th>
-                <th className="py-3 px-4 text-right">残り Balance</th>
+                <th className="py-3 px-4 text-right">残額</th>
                 <th className="py-3 px-4 text-center">ステータス</th>
               </tr>
             </thead>
             <tbody className="text-sm">
               {tabCases.length === 0 ? (
-                <tr><td colSpan="8" className="py-4 px-6 text-center text-gray-500">いいえ data found.</td></tr>
+                <tr><td colSpan="8" className="py-4 px-6 text-center text-gray-500">データがありません。</td></tr>
               ) : (
                 tabCases.map((c, index) => (
                   <tr key={c._id || index} className="border-b border-gray-100 hover:bg-gray-50">
@@ -2106,7 +2107,7 @@ export default function PaymentStatus() {
                       <div className="font-bold text-[#162D50]">{c.staffId}</div>
                       <div className="text-xs text-gray-500">{c.staffName}</div>
                     </td>
-                    <td className="py-3 px-4 text-gray-600">{c.installmentPlan || '1 month'}</td>
+                    <td className="py-3 px-4 text-gray-600">{c.installmentPlan || '1か月'}</td>
                     <td className="py-3 px-4">
                       <div className="flex items-center space-x-2">
                         <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden overflow-x-auto">
@@ -2129,7 +2130,7 @@ export default function PaymentStatus() {
                         c.status === '期限切れ' ? 'bg-red-100 text-red-700 border-red-200' :
                         'bg-gray-100 text-gray-700 border-gray-200'
                       }`}>
-                        {c.status}
+                        {getStatusJapanese(c.status)}
                       </span>
                     </td>
                   </tr>
@@ -2186,10 +2187,10 @@ export default function PaymentStatus() {
           <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">保留中の調整</h3>
           <div className="flex justify-between items-center">
             <div>
-              <p className="text-3xl font-bold text-[#162D50]">{pendingCount} items</p>
+              <p className="text-3xl font-bold text-[#162D50]">{pendingCount} 件</p>
               <div className="flex items-center mt-2 text-xs text-yellow-600 font-medium">
-                Requires review before
-                <br />export
+                エクスポート前に
+                <br />確認が必要です
               </div>
             </div>
             <div className="flex flex-col justify-between h-full items-end">
@@ -2203,10 +2204,10 @@ export default function PaymentStatus() {
           <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">不渡り</h3>
           <div className="flex justify-between items-center">
             <div>
-              <p className="text-3xl font-bold text-red-600">{processingCount} items</p>
+              <p className="text-3xl font-bold text-red-600">{processingCount} 件</p>
               <div className="flex items-center mt-2 text-xs text-red-500 font-medium">
-                Requires immediate
-                <br />resolution
+                早急な
+                <br />対応が必要です
               </div>
             </div>
             <div className="flex flex-col justify-between h-full items-end">
@@ -2239,7 +2240,7 @@ export default function PaymentStatus() {
           <div className="relative">
             <input 
               type="text" 
-              placeholder={activePaymentTab === 'Host Company' ? "案件ID、農場名、拠点・所在地を検索..." : "案件ID、スタッフ名を検索..."} 
+              placeholder={activePaymentTab === 'Host Company' ? "ケースID、農場名、拠点・所在地を検索..." : "ケースID、スタッフ名を検索..."} 
               value={searchQuery} 
               onChange={e => setSearchQuery(e.target.value)} 
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" 
@@ -2260,7 +2261,7 @@ export default function PaymentStatus() {
           </div>
         </div>
         <div className="w-full sm:w-44">
-          <label className="block text-xs font-bold text-gray-600 mb-1">経費の種類</label>
+          <label className="block text-xs font-bold text-gray-600 mb-1">費用種別</label>
           <div className="relative">
             <select value={expenseTypeFilter} onChange={e => setExpenseTypeFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
               <option value="すべての種類">すべての種類</option>
@@ -2342,11 +2343,11 @@ export default function PaymentStatus() {
                   </span>
                 </div>
                 <div className="text-xs text-gray-600 mb-3">
-                  {c.advancerCategory === 'Staff' ? (c.settlement_method || c.settlementMethod || 'N/A') : (c.collection_method || c.collectionMethod || 'N/A')}
+                  {c.advancerCategory === 'Staff' ? (c.settlement_method || c.settlementMethod || '—') : (c.collection_method || c.collectionMethod || '—')}
                   {totalTerms > 1 && <span className="ml-2 text-gray-400">({pendingTerms}回保留中)</span>}
                 </div>
                 <div className="flex items-center gap-3 pt-3 border-t border-gray-100">
-                  <button onClick={() => setSelectedCase(c)} className="text-[#162D50] font-bold text-xs hover:underline">表示 Details</button>
+                  <button onClick={() => setSelectedCase(c)} className="text-[#162D50] font-bold text-xs hover:underline">詳細を表示</button>
                   <button onClick={() => handle削除Case(c)} className="text-red-500 font-bold text-xs hover:underline inline-flex items-center">
                     <Trash2 className="w-3 h-3 mr-1" />取消
                   </button>
@@ -2361,7 +2362,7 @@ export default function PaymentStatus() {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-600">
-              <th className="py-3 px-6">案件ID</th>
+              <th className="py-3 px-6">ケースID</th>
               <th className="py-3 px-6">日付</th>
               {activePaymentTab === 'Host Company' ? (
                 <>
@@ -2371,7 +2372,7 @@ export default function PaymentStatus() {
               ) : (
                 <th className="py-3 px-6">スタッフ名</th>
               )}
-              <th className="py-3 px-6">経費の種類</th>
+              <th className="py-3 px-6">費用種別</th>
               <th className="py-3 px-6">残額</th>
               <th className="py-3 px-6">処理区分</th>
               <th className="py-3 px-6">ステータス</th>
@@ -2435,14 +2436,14 @@ export default function PaymentStatus() {
                     </td>
                     <td className="py-4 px-6">
                       <div className="text-gray-800 font-medium whitespace-nowrap">
-                        {c.advancerCategory === 'Staff' ? (c.settlement_method || c.settlementMethod || 'N/A') : (c.collection_method || c.collectionMethod || 'N/A')}
+                        {c.advancerCategory === 'Staff' ? (c.settlement_method || c.settlementMethod || '—') : (c.collection_method || c.collectionMethod || '—')}
                       </div>
                       <div className="text-xs text-gray-500 whitespace-nowrap mt-1">
                         {c.installment_plan || c.installmentPlan || '一括払い'}
                       </div>
                       {totalTerms > 1 && (
                         <div className="text-[10px] text-gray-400 mt-1 uppercase font-bold tracking-wider">
-                          Term {Math.min(paidTerms, totalTerms)} of {totalTerms} 完了 ({pendingTerms} 保留中)
+                          全 {totalTerms} 回中 {Math.min(paidTerms, totalTerms)} 回完了（{pendingTerms} 回 保留中）
                         </div>
                       )}
                     </td>
@@ -2457,7 +2458,7 @@ export default function PaymentStatus() {
                       </span>
                     </td>
                     <td className="py-4 px-6 text-right whitespace-nowrap">
-                      <button onClick={() => setSelectedCase(c)} className="text-[#162D50] font-bold hover:underline mr-4">表示 Details</button>
+                      <button onClick={() => setSelectedCase(c)} className="text-[#162D50] font-bold hover:underline mr-4">詳細を表示</button>
                       <button onClick={() => handle削除Case(c)} className="text-red-500 font-bold hover:underline inline-flex items-center">
                         <Trash2 className="w-4 h-4 mr-1" />
                         取消

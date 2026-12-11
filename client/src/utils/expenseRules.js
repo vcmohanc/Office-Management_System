@@ -61,17 +61,17 @@ export const EXPENSE_RULES_MAPPING = {
 
 export const optionLabelJP = {
   // Expense types
-  'Postage': '郵便料金',
-  'Transportation Expenses / Flight Fare': '交通費 / 航空運賃',
-  'Visa Application Fee': 'ビザ申請料',
-  'Visa application fee': 'ビザ申請料',
+  'Postage': '郵送費',
+  'Transportation Expenses / Flight Fare': '交通費・フライト代',
+  'Visa Application Fee': 'ビザ申請代',
+  'Visa application fee': 'ビザ申請代',
   'Accommodation cost': '宿泊費',
   'Language Course Fee': '語学講習費',
   'Waiting Dormitory Fee': '待機寮費',
-  'Hospital/ Drugs Expenses': '病院費/薬代',
-  'Hospital Fee': '病院費',
-  'Equipment / Consumable Items': '備品・消耗品',
-  'Equipment/Supplies': '備品・消耗品',
+  'Hospital/ Drugs Expenses': '病院代',
+  'Hospital Fee': '病院代',
+  'Equipment / Consumable Items': '備品',
+  'Equipment/Supplies': '備品',
   'Wifi': 'WIFI',
   'WIFI': 'WIFI',
   'others': 'その他',
@@ -83,10 +83,10 @@ export const optionLabelJP = {
   'Support Staff': 'サポートスタッフ',
   'Support staff': 'サポートスタッフ',
   'VC': 'VC',
-  'Farm': 'クライアント',
-  'ファーム': 'クライアント',
-  'クライアント': 'クライアント',
-  'Dispatch destination: Farm': '派遣先: クライアント',
+  'Farm': 'クライアント（農家）',
+  'ファーム': 'クライアント（農家）',
+  'クライアント': 'クライアント（農家）',
+  'Dispatch destination: Farm': 'クライアント（農家）',
   'Select for each project': 'プロジェクト毎に選択',
   'Office': 'オフィス',
   'Service Staff': 'サービススタッフ',
@@ -106,7 +106,7 @@ export const optionLabelJP = {
   'bank_transfer': '銀行振込',
   'Bank Transfer': '銀行振込',
   'Company Expense (VC Bears)': '会社経費（VC負担）',
-  'Farm and VC Asset Transfer Agreement': 'Farm and VC Asset Transfer Agreement',
+  'Farm and VC Asset Transfer Agreement': 'クライアント・VC間の資産移転契約',
   '給与控除': '給与控除',
   '給与振込': '給与控除',
   '給与に加算': '給与加算',
@@ -124,15 +124,15 @@ export const optionLabelJP = {
   '経費処理': '経費処理',
 
   // Statuses
-  'Pending': '保留中',
+  'Pending': '申請中',
   'Approved': '承認済み',
-  'Rejected': '拒否',
-  'Returned for Correction': '修正依頼',
+  'Rejected': '却下',
+  'Returned for Correction': '差戻し',
   'Resubmitted': '再提出済み',
   'Completed': '完了',
-  'NEW': '新た',
-  'REJECTED': '拒否',
-  'RETURNED_FOR_CORRECTION': '修正依頼',
+  'NEW': '申請中',
+  'REJECTED': '却下',
+  'RETURNED_FOR_CORRECTION': '差戻し',
   'RESUBMITTED': '再提出済み',
   'COMPLETED': '完了',
 };
@@ -293,8 +293,8 @@ export const PROCESS_TYPE_RULES = [
  * Determines the 処理区分 for a 立替者 × 負担先 pair.
  * Rules saved in 経費設定 → 処理区分 (PaymentType options with 立替者 and 負担先) come first;
  * a saved rule for a standard value replaces that value's built-in pair.
- * @param {string} advancer - 立替者カテゴリ
- * @param {string} bearer - 負担先
+ * @param {string} advancer - 立替者区分
+ * @param {string} bearer - 費用負担先
  * @param {Array} paymentTypeOptions - PaymentType options from the DB
  * @returns {string} The 処理区分 value, or '' when the pair has no rule
  */
@@ -352,7 +352,7 @@ export function getProcessTypeGroup(processType = '') {
 
 /**
  * Returns auto-fill values for a given expense type, matching against available options if provided.
- * @param {string} expenseKey - 経費の種類
+ * @param {string} expenseKey - 費用種別
  * @param {Array} availableAdvancers - Optional list of option objects from DB
  * @param {Array} availableBearers - Optional list of option objects from DB
  * @param {Array} expenseOptions - Optional list of ExpenseType option objects from DB (with configured defaults)
@@ -493,7 +493,7 @@ export const TYPE_DETAIL_LABELS = {
   quantity: '数量',
   purchaseDate: '購入日',
   damageReason: '破損・故障の理由',
-  hostCompany: 'クライアント',
+  hostCompany: 'クライアント（農家）',
   wifiStartDate: 'WIFI利用開始日'
 };
 
@@ -559,8 +559,8 @@ export function findMissingRequiredField(fields = [], values = {}) {
 }
 
 /**
- * Whether 処理金額 = MIN(実費, 上限) applies to an expense type: the type's 「郵送費上限を適用する」 setting.
- * When the setting was never saved, only 郵便料金 (Postage) is limited.
+ * 種別に上限を出すか（種別の「郵送費上限を適用する」設定）。
+ * When the setting was never saved, only 郵送費 (Postage) is limited.
  * Keep in sync with isExpenseLimitApplied in server/utils/amountHelper.js.
  * @param {string} expenseType - ExpenseType value
  * @param {Array} expenseOptions - ExpenseType options from the DB
@@ -573,7 +573,8 @@ export function isExpenseLimitApplied(expenseType = '', expenseOptions = []) {
 }
 
 /**
- * 処理金額 = MIN(実費, 上限) when the limit applies (EN spec 5); otherwise the actual cost.
+ * 上限は目安だけ。処理金額は常に入力した実費のまま（2026-12-11 社内で決定。英語版仕様 5 の MIN(実費, 上限) はやめた）。
+ * 画面で「上限を何円超えたか」を出せるように limit と excess も返す。
  * @param {number|string} actualAmount - 実費 entered by the registrant
  * @param {number|string} limitAmount - 上限 (route-based rate); 0 or empty = no limit known
  * @param {boolean} applies - whether the expense type is limited
@@ -584,21 +585,21 @@ export function applyExpenseLimit(actualAmount, limitAmount, applies = true) {
   const actual = toNum(actualAmount);
   const limit = toNum(limitAmount);
   if (!applies || limit <= 0) return { actual, limit: null, processing: actual, excess: 0 };
-  return { actual, limit, processing: Math.min(actual, limit), excess: Math.max(0, actual - limit) };
+  return { actual, limit, processing: actual, excess: Math.max(0, actual - limit) };
 }
 
 /**
  * Standard Payment Processing Type options for select inputs.
  */
 export const PAYMENT_PROCESSING_OPTIONS = [
-  { value: 'salary_deduction', label: '給与天引き (Payroll deduction)' },
-  { value: 'salary_addition', label: '給与上乗せ (Payroll addition)' },
-  { value: 'client_invoice', label: '農家へ請求 (Invoice to farm)' },
-  { value: 'farm_deduction', label: '農家控除 (Deduction from farm payment)' },
-  { value: 'farm_deduction_salary_deduction', label: '農家控除＋給与天引き (Farm deduction + payroll deduction)' },
-  { value: 'internal_reimbursement', label: '社内立替精算 (Internal reimbursement)' },
-  { value: 'vc_expense', label: 'VC経費 (VC operating expense)' },
-  { value: 'direct_transfer', label: '銀行振込 (Transfer to person concerned / 旧データ)' },
+  { value: 'salary_deduction', label: '給与天引き' },
+  { value: 'salary_addition', label: '給与上乗せ' },
+  { value: 'client_invoice', label: '農家へ請求' },
+  { value: 'farm_deduction', label: '農家控除' },
+  { value: 'farm_deduction_salary_deduction', label: '農家控除＋給与天引き' },
+  { value: 'internal_reimbursement', label: '社内立替精算' },
+  { value: 'vc_expense', label: 'VC経費' },
+  { value: 'direct_transfer', label: '銀行振込（旧データ）' },
 ];
 
 /**
@@ -631,39 +632,39 @@ export function getMergedPaymentOptions(customPaymentTypes = []) {
  */
 export const PAYMENT_TO_COLLECTION_MAP = {
   'salary_deduction': [
-    { value: '給与控除', label: '給与控除 (Deduction from salary)' },
-    { value: '自動引落', label: '自動引落 (Automatic Debit)' }
+    { value: '給与控除', label: '給与控除' },
+    { value: '自動引落', label: '自動引落' }
   ],
   'salary_addition': [
-    { value: '給与加算', label: '給与加算 (Payroll Addition)' },
-    { value: '給与控除', label: '給与控除 (Payroll Transfer)' },
-    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' }
+    { value: '給与加算', label: '給与加算' },
+    { value: '給与控除', label: '給与控除' },
+    { value: '銀行振込', label: '銀行振込' }
   ],
   'client_invoice': [
-    { value: '顧客請求', label: '顧客請求 (Invoice to Client)' },
-    { value: '請求書発行', label: '顧客請求 (Invoice Issuance)' },
-    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-    { value: '相殺処理', label: '相殺処理 (Offset / Settlement)' }
+    { value: '顧客請求', label: '顧客請求' },
+    { value: '請求書発行', label: '顧客請求（請求書発行）' },
+    { value: '銀行振込', label: '銀行振込' },
+    { value: '相殺処理', label: '相殺処理' }
   ],
   'direct_transfer': [
-    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-    { value: '直接集金', label: '直接集金 (Direct Collection)' },
-    { value: '給与控除', label: '給与控除 (Deduction from salary)' }
+    { value: '銀行振込', label: '銀行振込' },
+    { value: '直接集金', label: '直接集金' },
+    { value: '給与控除', label: '給与控除' }
   ],
   'farm_deduction': [
-    { value: '相殺処理', label: '相殺処理 (Deduct from farm payment)' },
-    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' }
+    { value: '相殺処理', label: '相殺処理' },
+    { value: '銀行振込', label: '銀行振込' }
   ],
   'farm_deduction_salary_deduction': [
-    { value: '給与控除', label: '給与控除 (Deduction from salary)' },
-    { value: '相殺処理', label: '相殺処理 (Deduct from farm payment)' }
+    { value: '給与控除', label: '給与控除' },
+    { value: '相殺処理', label: '相殺処理' }
   ],
   'internal_reimbursement': [
-    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-    { value: '給与加算', label: '給与加算 (Payroll Addition)' }
+    { value: '銀行振込', label: '銀行振込' },
+    { value: '給与加算', label: '給与加算' }
   ],
   'vc_expense': [
-    { value: '経費処理', label: '経費処理 (VC expense)' }
+    { value: '経費処理', label: '経費処理' }
   ]
 };
 
@@ -671,8 +672,8 @@ export const PAYMENT_TO_COLLECTION_MAP = {
  * Collection methods specific to VC <-> Farm host company transactions.
  */
 export const HOST_COMPANY_COLLECTION_METHODS = [
-  { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-  { value: '農場への直接回収', label: '農場への直接回収 (Direct collection to Farm)' }
+  { value: '銀行振込', label: '銀行振込' },
+  { value: '農場への直接回収', label: '農場への直接回収' }
 ];
 
 /**
@@ -710,9 +711,9 @@ export function getAvailableCollectionMethods(paymentType = '', advancer = '', b
 
   // Fallback default
   return [
-    { value: '給与控除', label: '給与控除 (Deduction from salary)' },
-    { value: '銀行振込', label: '銀行振込 (Bank Transfer)' },
-    { value: '請求書発行', label: '請求書発行 (Invoice Issuance)' }
+    { value: '給与控除', label: '給与控除' },
+    { value: '銀行振込', label: '銀行振込' },
+    { value: '請求書発行', label: '請求書発行' }
   ];
 }
 

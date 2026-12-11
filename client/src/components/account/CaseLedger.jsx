@@ -39,7 +39,7 @@ function Field({ label, children }) {
   );
 }
 
-/** 案件詳細（1-17）：基本情報 → 立替者・対象・負担先 → 金額 → 添付 → 精算・回収の処理 → 履歴 */
+/** 案件詳細（1-17）：基本情報 → 立替者・対象・費用負担先 → 金額 → 添付 → 精算・回収の処理 → 履歴 */
 function LedgerDetail({ row, onClose }) {
   const limited = row.limitAmount != null && row.actualAmount != null;
   return (
@@ -62,13 +62,13 @@ function LedgerDetail({ row, onClose }) {
           <Field label="更新日">{dateKey(row.updatedAt)}</Field>
         </section>
         <section>
-          <h4 className="text-xs font-bold text-gray-500 mb-2">立替者・対象・負担先</h4>
+          <h4 className="text-xs font-bold text-gray-500 mb-2">立替者・対象・費用負担先</h4>
           <Field label="立替者区分">{toJP(row.advancerCategory)}</Field>
           <Field label="立替者">{payerLabel(row)}</Field>
           <Field label="対象区分">{row.targetCategory ? targetCategoryLabel(row.targetCategory) : ''}</Field>
           <Field label="対象">{targetLabel(row)}</Field>
           <Field label="スタッフ">{row.staffName && row.staffId ? `${row.staffName}（${row.staffId}）` : (row.staffName || row.staffId)}</Field>
-          <Field label="派遣先・農家">{row.partnerName}</Field>
+          <Field label="クライアント（農家）">{row.partnerName}</Field>
           <Field label="費用負担先">{toJP(row.bearer)}</Field>
         </section>
         <section>
@@ -191,7 +191,7 @@ export default function CaseLedger() {
           </div>
           <div><label className={labelCls}>立替者</label><input value={filter.payer} onChange={set('payer')} className={inputCls} /></div>
           <div><label className={labelCls}>対象スタッフ</label><input value={filter.staff} onChange={set('staff')} placeholder="名前・ID" className={inputCls} /></div>
-          <div><label className={labelCls}>対象派遣先・農家</label><input value={filter.farm} onChange={set('farm')} className={inputCls} /></div>
+          <div><label className={labelCls}>対象クライアント（農家）</label><input value={filter.farm} onChange={set('farm')} className={inputCls} /></div>
           <div>
             <label className={labelCls}>費用負担先</label>
             <select value={filter.bearer} onChange={set('bearer')} className={inputCls}>

@@ -131,7 +131,7 @@ export default function RecordProcessingPanel({ record, isClaim, refreshKey }) {
         <h4 className="text-sm font-bold text-gray-700 mb-2">精算・回収の処理</h4>
         {loadError && <p className="text-sm text-red-600">{loadError}</p>}
         {!loadError && !items.length && (
-          <p className="text-sm text-gray-500">承認すると、立替者への精算と負担先からの回収の処理がここに作られます。</p>
+          <p className="text-sm text-gray-500">承認すると、立替者への精算と費用負担先からの回収の処理がここに作られます。</p>
         )}
         {items.length > 0 && (
           <div className="overflow-x-auto border border-gray-200 rounded-md">
@@ -153,7 +153,7 @@ export default function RecordProcessingPanel({ record, isClaim, refreshKey }) {
                 {items.map(item => (
                   <Fragment key={item._id}>
                   <tr>
-                    <td className="px-3 py-2 whitespace-nowrap">{item.kind === 'settlement' ? '立替者への精算' : '負担先からの回収'}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">{item.kind === 'settlement' ? '立替者への精算' : '費用負担先からの回収'}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{labels[item.kind]?.[item.method] || item.method}</td>
                     <td className="px-3 py-2">{item.partyName || '—'}</td>
                     <td className="px-3 py-2 text-right">{yen(item.plannedAmount)}</td>

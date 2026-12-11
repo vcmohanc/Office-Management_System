@@ -13,13 +13,13 @@ export const validateExpenseAmount = (enteredAmount, suggestedAmount) => {
   const enteredNum = Number(String(enteredAmount).replace(/,/g, ''));
   
   if (isNaN(enteredNum)) {
-    return { isValid: false, message: 'Invalid amount entered.' };
+    return { isValid: false, message: '金額が正しくありません。' };
   }
 
   if (enteredNum > suggestedNum) {
     return { 
       isValid: false, 
-      message: `Entered amount exceeds the suggested amount of ¥${suggestedNum.toLocaleString()}` 
+      message: `入力金額が目安金額（¥${suggestedNum.toLocaleString()}）を超えています` 
     };
   }
 

@@ -37,7 +37,7 @@ router.get('/', async (req, res) => {
     res.json([...nonExpense, ...expNormal, ...expOthers]);
   } catch (err) {
     console.error('Error fetching options:', err);
-    res.status(500).json({ error: 'Server error fetching options' });
+    res.status(500).json({ error: '選択肢を取得できませんでした' });
   }
 });
 

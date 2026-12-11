@@ -7,8 +7,8 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
   const handlePrint = () => window.print();
 
   const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    if (!dateString) return '—';
+    return new Date(dateString).toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
   return (
@@ -36,7 +36,7 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
           
           {/* Header Title */}
           <div className="text-center mb-8 border-b-2 border-gray-800 pb-4 relative">
-            <img src="/vegeicon.png" alt="Vegecoop Logo" className="absolute left-0 top-0 h-10 w-auto hidden print:block" />
+            <img src="/vegeicon.png" alt="Vegecoop ロゴ" className="absolute left-0 top-0 h-10 w-auto hidden print:block" />
             <h1 className="text-2xl font-bold uppercase tracking-widest text-gray-900">スタッフスキルシート</h1>
           </div>
 
@@ -51,21 +51,21 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
                 )}
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-gray-900">{employee.romajiName || 'Unknown'}</h2>
-                <p className="text-gray-600 mb-2">{employee.katakanaName || 'N/A'}</p>
+                <h2 className="text-2xl font-bold text-gray-900">{employee.romajiName || '不明'}</h2>
+                <p className="text-gray-600 mb-2">{employee.katakanaName || '—'}</p>
                 <div className="text-sm">
                   <span className="font-semibold uppercase mr-2">スタッフID:</span> #{employee._id?.slice(-6).toUpperCase()}
                 </div>
                 <div className="text-sm mt-1">
-                  <span className="font-semibold uppercase mr-2">ステータス:</span> {employee.onboardingステータス || 'Active'}
+                  <span className="font-semibold uppercase mr-2">ステータス:</span> {employee.onboardingステータス || 'アクティブ'}
                 </div>
               </div>
             </div>
             <div className="text-left md:text-right text-sm">
-              <div className="mb-1"><span className="font-semibold uppercase mr-1">部署:</span> {Array.isArray(employee.department) ? employee.department.join(', ') : (employee.department || 'N/A')}</div>
+              <div className="mb-1"><span className="font-semibold uppercase mr-1">部署:</span> {Array.isArray(employee.department) ? employee.department.join(', ') : (employee.department || '—')}</div>
               <div className="mb-1"><span className="font-semibold uppercase mr-1">入社日:</span> {formatDate(employee.joinDate)}</div>
-              <div className="mb-1"><span className="font-semibold uppercase mr-1">国籍:</span> {employee.nationality || 'N/A'}</div>
-              <div><span className="font-semibold uppercase mr-1">性別:</span> {employee.gender || 'N/A'}</div>
+              <div className="mb-1"><span className="font-semibold uppercase mr-1">国籍:</span> {employee.nationality || '—'}</div>
+              <div><span className="font-semibold uppercase mr-1">性別:</span> {employee.gender || '—'}</div>
             </div>
           </div>
 
@@ -82,15 +82,15 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
                 </tr>
                 <tr>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2">身長</td>
-                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.height ? `${employee.physicalAttributes.height} cm` : 'N/A'}</td>
+                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.height ? `${employee.physicalAttributes.height} cm` : '—'}</td>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2">体重</td>
-                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.weight ? `${employee.physicalAttributes.weight} kg` : 'N/A'}</td>
+                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.weight ? `${employee.physicalAttributes.weight} kg` : '—'}</td>
                 </tr>
                 <tr>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2">服のサイズ</td>
-                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.clothingSize || 'N/A'}</td>
+                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.clothingSize || '—'}</td>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2">靴のサイズ</td>
-                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.shoeSize ? `${employee.physicalAttributes.shoeSize} cm` : 'N/A'}</td>
+                  <td className="border border-gray-300 p-2">{employee.physicalAttributes?.shoeSize ? `${employee.physicalAttributes.shoeSize} cm` : '—'}</td>
                 </tr>
               </tbody>
             </table>
@@ -103,9 +103,9 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
               <tbody>
                 <tr>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">入社区分</td>
-                  <td className="border border-gray-300 p-2 w-1/4">{employee.joiningType || 'N/A'}</td>
+                  <td className="border border-gray-300 p-2 w-1/4">{employee.joiningType || '—'}</td>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">ビザステータス</td>
-                  <td className="border border-gray-300 p-2 w-1/4">{employee.visaステータス || 'N/A'}</td>
+                  <td className="border border-gray-300 p-2 w-1/4">{employee.visaステータス || '—'}</td>
                 </tr>
                 <tr>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2">ビザ開始日</td>
@@ -128,9 +128,9 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
               <tbody>
                 <tr>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">日本語</td>
-                  <td className="border border-gray-300 p-2 w-1/4">{employee.languageFluency?.japanese || 'N/A'}</td>
+                  <td className="border border-gray-300 p-2 w-1/4">{employee.languageFluency?.japanese || '—'}</td>
                   <td className="border border-gray-300 bg-gray-100 font-semibold p-2 w-1/4">英語</td>
-                  <td className="border border-gray-300 p-2 w-1/4">{employee.languageFluency?.english || 'N/A'}</td>
+                  <td className="border border-gray-300 p-2 w-1/4">{employee.languageFluency?.english || '—'}</td>
                 </tr>
                 {employee.languageFluency?.other?.name && (
                   <tr>
@@ -161,9 +161,9 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
                 <tbody>
                   {employee.educationalQualifications.map((edu, idx) => (
                     <tr key={idx}>
-                      <td className="border border-gray-300 p-2">{edu.passingYear || 'N/A'}</td>
-                      <td className="border border-gray-300 p-2">{edu.qualification || 'N/A'}</td>
-                      <td className="border border-gray-300 p-2">{edu.institution || 'N/A'}</td>
+                      <td className="border border-gray-300 p-2">{edu.passingYear || '—'}</td>
+                      <td className="border border-gray-300 p-2">{edu.qualification || '—'}</td>
+                      <td className="border border-gray-300 p-2">{edu.institution || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -188,9 +188,9 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
                 <tbody>
                   {employee.workExperience.map((exp, idx) => (
                     <tr key={idx}>
-                      <td className="border border-gray-300 p-2 whitespace-pre-wrap">{exp.workPeriod || 'N/A'}</td>
-                      <td className="border border-gray-300 p-2 font-medium">{exp.companyName || 'N/A'}</td>
-                      <td className="border border-gray-300 p-2">{exp.jobDescription || 'N/A'}</td>
+                      <td className="border border-gray-300 p-2 whitespace-pre-wrap">{exp.workPeriod || '—'}</td>
+                      <td className="border border-gray-300 p-2 font-medium">{exp.companyName || '—'}</td>
+                      <td className="border border-gray-300 p-2">{exp.jobDescription || '—'}</td>
                     </tr>
                   ))}
                 </tbody>

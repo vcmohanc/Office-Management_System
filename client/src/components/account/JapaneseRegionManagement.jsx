@@ -84,11 +84,11 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
     const prefName = newInitialPrefecture.trim();
 
     if (!regName) {
-      toast.error('地域名を入力してください (Region name is required)');
+      toast.error('地域名を入力してください');
       return;
     }
     if (!prefName) {
-      toast.error('初期都道府県名を入力してください (Initial prefecture is required)');
+      toast.error('初期都道府県名を入力してください');
       return;
     }
 
@@ -115,7 +115,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
 
     const prefName = newPrefectureName.trim();
     if (!prefName) {
-      toast.error('都道府県名を入力してください (Prefecture name is required)');
+      toast.error('都道府県名を入力してください');
       return;
     }
 
@@ -319,19 +319,19 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                 className="py-3.5 px-4 text-center text-sm font-bold text-gray-900 tracking-wide"
                 style={{ border: '1px solid #b8b3a8', width: '35%' }}
               >
-                Region / Prefecture
+                地域 / 都道府県
               </th>
               <th 
                 className="py-3.5 px-4 text-center text-sm font-bold text-gray-900 tracking-wide"
                 style={{ border: '1px solid #b8b3a8', width: '38%' }}
               >
-                Ken
+                都道府県名
               </th>
               <th 
                 className="py-3.5 px-4 text-center text-sm font-bold text-gray-900 tracking-wide"
                 style={{ border: '1px solid #b8b3a8', width: '27%' }}
               >
-                Actions
+                操作
               </th>
             </tr>
           </thead>
@@ -480,7 +480,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                                 title="この地域に都道府県を追加"
                               >
                                 <Plus className="w-3 h-3" />
-                                <span>Add Item</span>
+                                <span>追加</span>
                               </button>
 
                               <button
@@ -571,7 +571,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                                 onClick={() => setEditingPrefecture(null)}
                                 className="px-2 py-1 text-xs text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded transition-colors"
                               >
-                                取消
+                                キャンセル
                               </button>
                             </div>
                           </div>
@@ -631,7 +631,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
             <form onSubmit={handleAddRegion} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  地域名 (Region / Romaji)
+                  地域名
                 </label>
                 <input
                   type="text"
@@ -645,7 +645,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
 
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  初期都道府県名 (Ken / Kanji)
+                  初期都道府県名
                 </label>
                 <input
                   type="text"
@@ -687,7 +687,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
                 <h3 className="font-bold text-gray-800 text-sm">
                   「{addPrefectureTarget.regName}」に都道府県を追加
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">新しい Ken を入力してください</p>
+                <p className="text-xs text-gray-500 mt-0.5">新しい都道府県名を入力してください</p>
               </div>
               <button 
                 onClick={() => setAddPrefectureTarget(null)}
@@ -700,7 +700,7 @@ export default function JapaneseRegionManagement({ regions: propRegions, onRegio
             <form onSubmit={handleAddPrefecture} className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  都道府県名 (Ken)
+                  都道府県名
                 </label>
                 <input
                   type="text"

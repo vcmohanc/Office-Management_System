@@ -54,7 +54,7 @@ export function can(user, action) {
 export const requirePermission = (action) => (req, res, next) => {
   if (!can(req.user, action)) {
     const label = PERMISSIONS[action]?.label || action;
-    return res.status(403).json({ error: 'Forbidden: insufficient permissions', message: `「${label}」の権限がありません` });
+    return res.status(403).json({ error: 'この操作の権限がありません', message: `「${label}」の権限がありません` });
   }
   next();
 };

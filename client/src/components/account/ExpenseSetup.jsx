@@ -92,7 +92,7 @@ export default function ExpenseSetup() {
               : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
           }`}
         >
-          <span>郵便料金</span>
+          <span>郵送費</span>
         </button>
         <button
           type="button"

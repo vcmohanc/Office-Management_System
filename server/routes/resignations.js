@@ -7,9 +7,9 @@ import { requireRole } from '../middleware/auth.js';
 const router = express.Router();
 
 const resignationSchemaZod = z.object({
-  employeeId: z.string().min(1, 'Employee ID is required'),
+  employeeId: z.string().min(1, '従業員IDを入力してください'),
   status: z.enum(['In Progress', '完了', 'キャンセル']).default('In Progress'),
-  reasonType: z.string().min(1, 'Reason type is required'),
+  reasonType: z.string().min(1, '退職理由を選択してください'),
   reasonDetail: z.string().optional().nullable(),
   submitDate: z.coerce.date().optional().nullable(),
   resignationDate: z.coerce.date().optional().nullable(),
@@ -41,7 +41,7 @@ router.get('/', requireRole('admin', 'hr'), async (req, res) => {
     res.json(resignations);
   } catch (error) {
     console.error('Error fetching resignations:', error);
-    res.status(500).json({ message: 'Server error fetching resignations' });
+    res.status(500).json({ message: '退職情報を取得できませんでした' });
   }
 });
 
@@ -64,9 +64,9 @@ router.post('/', requireRole('admin', 'hr'), async (req, res) => {
   } catch (error) {
     console.error('Error creating resignation:', error);
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: 'Validation error', errors: error.issues || error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: 'Server error creating resignation' });
+    res.status(500).json({ message: '退職情報を登録できませんでした' });
   }
 });
 

@@ -79,9 +79,9 @@ export default function Header({ activeTab, user, setActiveTab, setMobileMenuOpe
         <button 
           onClick={() => setActiveTab('Settings')}
           className="w-8 h-8 rounded-full bg-gray-300 overflow-hidden border border-gray-200 hover:ring-2 hover:ring-[#162D50] transition-all cursor-pointer focus:outline-none shrink-0"
-          title="Account Settings"
+          title="アカウント設定"
         >
-          <img src={`https://ui-avatars.com/api/?name=${avatarName}&background=random`} alt="Avatar" />
+          <img src={`https://ui-avatars.com/api/?name=${avatarName}&background=random`} alt="アバター" />
         </button>
       </div>
     </header>

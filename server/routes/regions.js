@@ -8,8 +8,8 @@ import { requireRole } from '../middleware/auth.js';
 const router = express.Router();
 
 const regionSchemaZod = z.object({
-  name1: z.string().trim().min(1, 'Region name 1 is required').max(100),
-  name2: z.string().trim().min(1, 'Region name 2 is required').max(100)
+  name1: z.string().trim().min(1, '地域名1を入力してください').max(100),
+  name2: z.string().trim().min(1, '地域名2を入力してください').max(100)
 });
 
 // GET /api/regions
@@ -19,7 +19,7 @@ router.get('/', async (req, res) => {
     res.json(regions);
   } catch (error) {
     console.error('Error fetching regions:', error);
-    res.status(500).json({ message: 'Server error fetching regions' });
+    res.status(500).json({ message: '地域を取得できませんでした' });
   }
 });
 
@@ -33,9 +33,9 @@ router.post('/', requireRole('admin', 'account'), async (req, res) => {
   } catch (error) {
     console.error('Error creating region:', error);
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: 'Validation error', errors: error.issues || error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: 'Server error creating region' });
+    res.status(500).json({ message: '地域を登録できませんでした' });
   }
 });         
 
@@ -49,15 +49,15 @@ router.put('/:id', requireRole('admin', 'account'), async (req, res) => {
       { new: true }
     );
     if (!region) {
-      return res.status(404).json({ message: 'Region not found' });
+      return res.status(404).json({ message: '地域が見つかりません' });
     }
     res.json(region);
   } catch (error) {
     console.error('Error updating region:', error);
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: 'Validation error', errors: error.issues || error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: 'Server error updating region' });
+    res.status(500).json({ message: '地域を更新できませんでした' });
   }
 });
 
@@ -68,17 +68,17 @@ router.delete('/:id', requireRole('admin', 'account'), async (req, res) => {
     const region = await Region.findByIdAndDelete(regionId);
     
     if (!region) {
-      return res.status(404).json({ message: 'Region not found' });
+      return res.status(404).json({ message: '地域が見つかりません' });
     }
 
     // Also remove associated matrices where this region is the departure
     await PostalCharge.findOneAndDelete({ departure: regionId });
     await TravelCharge.findOneAndDelete({ departure: regionId });
 
-    res.json({ message: 'Region deleted successfully' });
+    res.json({ message: '地域を削除しました' });
   } catch (error) {
     console.error('Error deleting region:', error);
-    res.status(500).json({ message: 'Server error deleting region' });
+    res.status(500).json({ message: '地域を削除できませんでした' });
   }
 });
 

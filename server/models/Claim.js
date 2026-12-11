@@ -20,7 +20,7 @@ const claimSchema = new mongoose.Schema({
   bearing_party: { type: String, required: true },
   expense_amount: { type: Number, required: true },
   actual_amount: { type: Number }, // 実費 (what was paid)
-  limit_amount: { type: Number }, // 上限 when MIN(実費, 上限) applied; expense_amount holds the 処理金額
+  limit_amount: { type: Number }, // 登録時に表示した上限（目安）。expense_amount が処理金額（＝実費）
   additional_fields: { type: Array, default: [] }, // 追加入力項目 of the expense type: [{ name, type, value }]
   payer_name: { type: String, default: '' }, // 立替者（個人・農家）
   target_category: { type: String, default: '' }, // 対象区分: staff / farm / other

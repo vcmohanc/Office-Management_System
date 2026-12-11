@@ -272,7 +272,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
               </h1>
               <p className="text-xs sm:text-sm text-white/70 mt-0.5 truncate">
                 {isSupportOnly 
-                  ? 'サポート担当ユーザーの確認・登録・編集・削除 (CRUD)' 
+                  ? 'サポート担当ユーザーの確認・登録・編集・削除' 
                   : '部門別ログインアカウントの確認・編集・削除'}
               </p>
             </div>

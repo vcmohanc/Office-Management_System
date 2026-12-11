@@ -102,13 +102,13 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
     setError('');
 
     if (formData.password !== formData.confirmPassword) {
-      setError('パスワードが一致しません。(Passwords do not match)');
+      setError('パスワードが一致しません。');
       setLoading(false);
       return;
     }
 
     if (formData.role === 'support' && selectedPartners.length === 0) {
-      setError('サポート部門のアカウントには、少なくとも1つの担当ビジネスパートナー / 支店を選択してください。(Please select at least one assigned partner/branch)');
+      setError('サポート部門のアカウントには、少なくとも1つの担当ビジネスパートナー / 支店を選択してください。');
       setLoading(false);
       return;
     }
@@ -139,7 +139,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
       const data = await response.json();
 
       if (response.ok) {
-        setMessage(`ユーザー「${formData.username}」を正常に登録しました！ (User registered successfully)`);
+        setMessage(`ユーザー「${formData.username}」を登録しました。`);
         setFormData({ 
           username: '', 
           password: '', 
@@ -151,7 +151,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
         setShowPassword(false);
         setShowConfirmPassword(false);
       } else {
-        setError(data.error || 'Registration failed');
+        setError(data.error || '登録できませんでした');
       }
     } catch (err) {
       setError('サーバーエラーが発生しました。もう一度お試しください。');
@@ -181,7 +181,11 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
     ? 'サポート担当一覧に戻る' 
     : targetTab === '人事部門'
       ? '人事部門に戻る'
-      : `${targetTab}に戻る`;
+      : targetTab === 'Dashboard'
+        ? 'ダッシュボードに戻る'
+        : targetTab === 'Admin User List'
+          ? 'システムアカウント管理に戻る'
+          : `${targetTab}に戻る`;
 
   return (
     <div className="p-3 sm:p-6 md:p-8 max-w-4xl mx-auto">
@@ -204,8 +208,8 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
               <UserPlus className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold text-[#162D50] truncate">New user registration</h1>
-              <p className="text-xs sm:text-sm text-gray-500 truncate">Create an account and set your department and permissions.</p>
+              <h1 className="text-lg sm:text-xl font-bold text-[#162D50] truncate">新規ユーザー登録</h1>
+              <p className="text-xs sm:text-sm text-gray-500 truncate">アカウントを作成し、部門と権限を設定します。</p>
             </div>
           </div>
         </div>
@@ -228,7 +232,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
           <div className="space-y-5">
             {/* Username input */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">Username</label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">ユーザー名</label>
               <input 
                 type="text" 
                 name="username"
@@ -242,7 +246,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
 
             {/* Role / Department dropdown */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">Role / Department</label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">役割 / 部門</label>
               <select
                 name="role"
                 value={formData.role}
@@ -252,12 +256,12 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                   isSupportOnly ? 'bg-gray-50 text-gray-800 cursor-not-allowed border-gray-200' : ''
                 }`}
               >
-                <option value="support">Support Department</option>
+                <option value="support">サポート部門</option>
                 {!isSupportOnly && (
                   <>
-                    <option value="hr">HR Department</option>
-                    <option value="account">Account Department</option>
-                    <option value="admin">System Admin</option>
+                    <option value="hr">人事部門</option>
+                    <option value="account">経理部門</option>
+                    <option value="admin">システム管理者</option>
                   </>
                 )}
               </select>
@@ -271,23 +275,23 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                     <div className="flex items-center gap-2">
                       <Briefcase className="w-5 h-5 text-[#162D50]" />
                       <label className="text-sm font-bold text-[#162D50]">
-                        Assigned Business Partner / Branch (Required)
+                        担当ビジネスパートナー / 支店（必須）
                       </label>
                     </div>
                     <p className="text-xs text-gray-500 mt-1">
-                      Please select the business partners (branches/firms) that this user is responsible for. This user will not have access to cases handled by other users.
+                      このユーザーが担当するビジネスパートナー（支店・企業）を選択してください。他のユーザーが担当する案件にはアクセスできません。
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#162D50] text-white">
-                      {selectedPartners.length} items selected
+                      {selectedPartners.length} 件選択中
                     </span>
                     <button
                       type="button"
                       onClick={handleSelectAllPartners}
                       className="text-xs text-blue-700 hover:text-blue-900 font-semibold underline px-1 cursor-pointer"
                     >
-                      Select All
+                      すべて選択
                     </button>
                     <span className="text-gray-300">|</span>
                     <button
@@ -295,7 +299,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                       onClick={handleDeselectAllPartners}
                       className="text-xs text-gray-600 hover:text-gray-800 font-semibold underline px-1 cursor-pointer"
                     >
-                      Full release
+                      すべて解除
                     </button>
                   </div>
                 </div>
@@ -307,7 +311,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                     type="text"
                     value={partnerSearch}
                     onChange={(e) => setPartnerSearch(e.target.value)}
-                    placeholder="Search by partner name, industry, or branch name..."
+                    placeholder="パートナー名・業種・支店名で検索..."
                     className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                   {partnerSearch && (
@@ -324,11 +328,11 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                 {/* Partner Card List */}
                 {partnersLoading ? (
                   <div className="p-8 text-center text-sm text-gray-500 bg-white rounded-lg border border-gray-200">
-                    パートナー情報を読み込み中 (Loading partners)...
+                    パートナー情報を読み込み中...
                   </div>
                 ) : filteredPartners.length === 0 ? (
                   <div className="p-8 text-center text-sm text-gray-500 bg-white rounded-lg border border-dashed border-gray-300">
-                    一致するビジネスパートナーが見つかりません。 (No matching business partners found)
+                    一致するビジネスパートナーが見つかりません。
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-72 overflow-y-auto pr-1">
@@ -386,7 +390,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
 
             {/* Password input */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">password</label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">パスワード</label>
               <div className="relative">
                 <input 
                   type={showPassword ? 'text' : 'password'} 
@@ -395,7 +399,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                   onChange={handleChange}
                   required
                   className="w-full border border-gray-300 rounded-lg px-4 pr-11 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Enter password (8 characters or more)"
+                  placeholder="パスワードを入力（8文字以上）"
                 />
                 <button
                   type="button"
@@ -411,7 +415,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
 
             {/* Password verification input */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2">Password verification</label>
+              <label className="block text-sm font-bold text-gray-700 mb-2">パスワード（確認）</label>
               <div className="relative">
                 <input 
                   type={showConfirmPassword ? 'text' : 'password'} 
@@ -420,7 +424,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                   onChange={handleChange}
                   required
                   className="w-full border border-gray-300 rounded-lg px-4 pr-11 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="Confirm password"
+                  placeholder="パスワードを再入力"
                 />
                 <button
                   type="button"
@@ -442,7 +446,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
               disabled={loading}
               className={`w-full sm:w-auto px-7 py-2.5 bg-[#162D50] text-white font-bold rounded-lg hover:bg-[#0f1f38] transition-colors shadow-sm cursor-pointer text-sm sm:text-base ${loading ? 'opacity-70 cursor-not-allowed' : ''}`}
             >
-              {loading ? '登録処理中...' : 'ユーザーを登録 (Register User)'}
+              {loading ? '登録処理中...' : 'ユーザーを登録'}
             </button>
           </div>
         </form>

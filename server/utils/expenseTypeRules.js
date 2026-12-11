@@ -13,14 +13,14 @@ export async function checkExpenseTypeRules(data, attachments) {
   if (!opt) return null;
 
   if (opt.isActive === false) {
-    return 'この経費の種類は現在使えません（経費設定で無効になっています）。';
+    return 'この費用種別は現在使えません（経費設定で無効になっています）。';
   }
   const amount = Number(data.actual_amount ?? data.expense_amount) || 0;
   if (opt.amountRequired !== false && amount <= 0) {
     return '金額を入力してください。';
   }
   if (opt.requireReceipt && !(Array.isArray(attachments) && attachments.length > 0)) {
-    return 'この経費の種類は請求書・領収書の添付が必須です。';
+    return 'この費用種別は請求書・領収書の添付が必須です。';
   }
   const values = Array.isArray(data.additional_fields) ? data.additional_fields : [];
   const requiredFields = (Array.isArray(opt.additionalFields) ? opt.additionalFields : [])

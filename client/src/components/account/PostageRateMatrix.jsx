@@ -215,7 +215,7 @@ const PostageRow = React.memo(function PostageRow({
 });
 
 /**
- * Enhanced, 100% Dynamic Postage Rates Matrix (郵便料金設定)
+ * Enhanced, 100% Dynamic Postage Rates Matrix (郵送費設定)
  * With Bidirectional Symmetrical Pricing, Auto-Fill Mirroring, and Reconciliation
  */
 export default function PostageRateMatrix({ regions = [] }) {
@@ -451,7 +451,7 @@ export default function PostageRateMatrix({ regions = [] }) {
 
   // Reset matrix to standard defaults
   const handleResetToDefault = async () => {
-    const confirmed = await toastConfirm('郵便料金設定を標準の初期料金にリセットしますか？現在の編集内容は上書きされます。');
+    const confirmed = await toastConfirm('郵送費設定を標準の初期料金にリセットしますか？現在の編集内容は上書きされます。');
     if (!confirmed) return;
     const standardRates = generateInitialPostalRates(regions);
     setRates(standardRates);
@@ -470,7 +470,7 @@ export default function PostageRateMatrix({ regions = [] }) {
 
       // 2. Persist to server backend API (report failures instead of claiming success)
       const result = await putJson('/api/expenses/postal-rates', rates);
-      if (result.ok) toast.success('郵便料金の変更が保存されました！');
+      if (result.ok) toast.success('郵送費の変更が保存されました！');
       else toast.error(`サーバーへの保存に失敗しました（この端末にだけ一時保存されています）: ${result.message}`);
     } catch (err) {
       console.error('Error saving postage rate matrix:', err);
@@ -508,7 +508,7 @@ export default function PostageRateMatrix({ regions = [] }) {
         <div>
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-bold text-[#162D50]">
-              郵便料金設定
+              郵送費設定
             </h2>
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
               {activeRegions.length} 地域 / {flattenedPrefectures.length} 都道府県
@@ -593,7 +593,7 @@ export default function PostageRateMatrix({ regions = [] }) {
             >
               <ArrowLeftRight className={`w-3.5 h-3.5 ${isSymmetric ? 'text-[#162D50]' : 'text-gray-400'}`} />
               <span className="font-bold text-gray-800">
-                双方向自動同期 (Symmetrical Pricing)
+                双方向自動同期
               </span>
               <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                 isSymmetric ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-600'
@@ -645,7 +645,7 @@ export default function PostageRateMatrix({ regions = [] }) {
             title={asymmetricPairs.length === 0 ? 'すべての料金は既に対称です' : `${asymmetricPairs.length}組の非対称料金を一括で統一します`}
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>双方向料金の一括統一 (Synchronize All)</span>
+            <span>双方向料金の一括統一</span>
             {asymmetricPairs.length > 0 && (
               <span className="bg-amber-800 text-white px-1.5 py-0.2 rounded-full text-[10px]">
                 {asymmetricPairs.length}
@@ -843,31 +843,31 @@ export default function PostageRateMatrix({ regions = [] }) {
                   {[
                     {
                       id: 'higher',
-                      title: '高額優先 (Higher Rate) 【推奨】',
+                      title: '高額優先 【推奨】',
                       desc: '高い方の料金を採用します（不足や収益損失を防止）',
                       example: '¥530 vs ¥4,530 → ¥4,530'
                     },
                     {
                       id: 'lower',
-                      title: '低額優先 (Lower Rate)',
+                      title: '低額優先',
                       desc: '低い方の料金を採用します（顧客向けコスト抑制）',
                       example: '¥530 vs ¥4,530 → ¥530'
                     },
                     {
                       id: 'origin',
-                      title: '送信元(行)優先 (Origin / Row Rate)',
+                      title: '送信元(行)優先',
                       desc: '行側（送信元）の登録料金を採用します',
                       example: '行の値に統一'
                     },
                     {
                       id: 'destination',
-                      title: '送信先(列)優先 (Destination / Column Rate)',
+                      title: '送信先(列)優先',
                       desc: '列側（送信先）の登録料金を採用します',
                       example: '列の値に統一'
                     },
                     {
                       id: 'average',
-                      title: '平均値 (Average Rate)',
+                      title: '平均値',
                       desc: '両方向の平均料金を採用します',
                       example: '(¥530 + ¥4,530) / 2 = ¥2,530'
                     }

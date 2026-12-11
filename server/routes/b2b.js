@@ -31,7 +31,7 @@ router.get('/metrics', requireRole('admin', 'account'), async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching B2B metrics:', error);
-    res.status(500).json({ message: 'Server error fetching metrics' });
+    res.status(500).json({ message: '集計データを取得できませんでした' });
   }
 });
 
@@ -80,7 +80,7 @@ router.get('/engagements', requireRole('admin', 'account', 'support'), async (re
     res.json({ data, pagination: { total, page: parsedPage, totalPages: Math.ceil(total / parsedLimit) } });
   } catch (error) {
     console.error('Error fetching B2B engagements:', error);
-    res.status(500).json({ message: 'Server error fetching engagements' });
+    res.status(500).json({ message: '契約情報を取得できませんでした' });
   }
 });
 
@@ -98,7 +98,7 @@ router.get('/partners', requireRole('admin', 'account', 'support', 'hr'), async 
     res.json(partners);
   } catch (error) {
     console.error('Error fetching B2B partners:', error);
-    res.status(500).json({ message: 'Server error fetching partners' });
+    res.status(500).json({ message: 'クライアント（農家）を取得できませんでした' });
   }
 });
 
@@ -110,7 +110,7 @@ router.get('/partners/:id', requireRole('admin', 'account', 'support', 'hr'), as
     res.json(partner);
   } catch (error) {
     console.error('Error fetching B2B partner:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -147,7 +147,7 @@ router.post('/partners', requireRole('admin', 'account'), async (req, res) => {
     res.status(201).json(partner);
   } catch (error) {
     console.error('Error creating B2B partner:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -188,7 +188,7 @@ router.put('/partners/:id', requireRole('admin', 'account'), async (req, res) =>
     res.json(partner);
   } catch (error) {
     console.error('Error updating B2B partner:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -200,7 +200,7 @@ router.delete('/partners/:id', requireRole('admin', 'account'), async (req, res)
     res.json({ message: '削除しました' });
   } catch (error) {
     console.error('Error deleting B2B partner:', error);
-    res.status(500).json({ message: 'Server error' });
+    res.status(500).json({ message: 'サーバーエラーが発生しました' });
   }
 });
 

@@ -206,7 +206,7 @@ export default function StaffEditModal({ employee, onClose, onEditComplete, init
               {/* Avatar */}
               <div className="relative group w-16 h-16 rounded-2xl overflow-hidden flex-shrink-0 border-2 border-white/30 shadow-lg">
                 {photoPreview ? (
-                  <img src={photoPreview} alt="avatar" className="w-full h-full object-cover" />
+                  <img src={photoPreview} alt="アバター" className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-white/20 flex items-center justify-center text-white text-xl font-bold">{initials}</div>
                 )}
@@ -318,7 +318,7 @@ export default function StaffEditModal({ employee, onClose, onEditComplete, init
                   <Field label="国籍">
                     <div className="relative">
                       <Globe className="w-4 h-4 text-gray-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input name="nationality" value={formData.nationality || ''} onChange={handleChange} className={`${inputCls()} pl-10`} placeholder="Vietnam" />
+                      <input name="nationality" value={formData.nationality || ''} onChange={handleChange} className={`${inputCls()} pl-10`} placeholder="ベトナム" />
                     </div>
                   </Field>
                 </div>

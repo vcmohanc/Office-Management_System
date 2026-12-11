@@ -15,7 +15,7 @@ const authLimiter = rateLimit({
   limit: 15, // Max 15 attempts per IP per 15 mins
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'Too many authentication attempts. Please try again after 15 minutes.' }
+  message: { error: 'ログインの試行回数が上限を超えました。15分後に再度お試しください。' }
 });
 
 // Register (admin and hr — hr can only create non-admin roles like support)
@@ -26,7 +26,7 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
     // Security guard: HR users cannot create 'admin' accounts
     const targetRole = role || 'support';
     if (req.user.role === 'hr' && targetRole === 'admin') {
-      return res.status(403).json({ error: 'HR department cannot create Administrator accounts.' });
+      return res.status(403).json({ error: '人事部門は管理者アカウントを作成できません' });
     }
 
     const cleanPartners = Array.isArray(assignedPartners) ? assignedPartners.filter(Boolean) : [];
@@ -35,7 +35,7 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
     // Support batch multiple user registration
     if (Array.isArray(users) && users.length > 0) {
       if (users.length > 50) {
-        return res.status(400).json({ error: 'Cannot register more than 50 users at once' });
+        return res.status(400).json({ error: '一度に登録できるユーザーは50名までです' });
       }
 
       // Validate each user entry
@@ -43,14 +43,14 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
       for (let i = 0; i < users.length; i++) {
         const u = users[i];
         if (!u.username || typeof u.username !== 'string' || u.username.trim().length < 3) {
-          return res.status(400).json({ error: `User #${i + 1}: Username must be at least 3 characters` });
+          return res.status(400).json({ error: `${i + 1}人目: ユーザー名は3文字以上で入力してください` });
         }
         if (!u.password || typeof u.password !== 'string' || u.password.length < 8) {
-          return res.status(400).json({ error: `User #${i + 1} (${u.username}): Password must be at least 8 characters` });
+          return res.status(400).json({ error: `${i + 1}人目（${u.username}）: パスワードは8文字以上で入力してください` });
         }
         const trimmed = u.username.trim();
         if (usernames.includes(trimmed)) {
-          return res.status(400).json({ error: `Duplicate username in request: "${trimmed}"` });
+          return res.status(400).json({ error: `リクエスト内でユーザー名が重複しています: 「${trimmed}」` });
         }
         usernames.push(trimmed);
       }
@@ -59,7 +59,7 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
       const existingUsers = await User.find({ username: { $in: usernames } }).select('username').lean();
       if (existingUsers.length > 0) {
         return res.status(400).json({ 
-          error: `Username(s) already exist: ${existingUsers.map(u => u.username).join(', ')}` 
+          error: `既に使用されているユーザー名があります: ${existingUsers.map(u => u.username).join(', ')}` 
         });
       }
 
@@ -87,15 +87,15 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
 
     // Single user registration
     if (!username || typeof username !== 'string' || username.trim().length < 3) {
-      return res.status(400).json({ error: 'Username must be at least 3 characters' });
+      return res.status(400).json({ error: 'ユーザー名は3文字以上で入力してください' });
     }
     if (!password || typeof password !== 'string' || password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return res.status(400).json({ error: 'パスワードは8文字以上で入力してください' });
     }
 
     const existingUser = await User.findOne({ username: username.trim() });
     if (existingUser) {
-      return res.status(400).json({ error: 'Username already exists' });
+      return res.status(400).json({ error: 'このユーザー名は既に使用されています' });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -111,10 +111,10 @@ router.post('/register', authLimiter, verifyToken, requireRole('admin', 'hr'), a
     await newUser.save();
 
     console.info(`[SECURITY AUDIT] New user registered: "${username}" (role: ${newUser.role}) by ${req.user.role} "${req.user?.username}"`);
-    res.status(201).json({ message: 'User registered successfully', user: newUser });
+    res.status(201).json({ message: 'ユーザーを登録しました', user: newUser });
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -129,19 +129,19 @@ router.post('/login', authLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
     if (!username || typeof username !== 'string' || !password || typeof password !== 'string') {
-      return res.status(400).json({ error: 'Username and password are required' });
+      return res.status(400).json({ error: 'ユーザー名とパスワードを入力してください' });
     }
 
     const user = await User.findOne({ username });
     if (!user) {
       console.warn(`[SECURITY ALERT] Failed login attempt: unknown username "${username}" from IP: ${req.ip}`);
-      return res.status(400).json({ error: 'Invalid credentials' });
+      return res.status(400).json({ error: 'ユーザー名またはパスワードが正しくありません' });
     }
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       console.warn(`[SECURITY ALERT] Failed login attempt: incorrect password for user "${username}" from IP: ${req.ip}`);
-      return res.status(400).json({ error: 'Invalid credentials' });
+      return res.status(400).json({ error: 'ユーザー名またはパスワードが正しくありません' });
     }
 
     const token = jwt.sign(
@@ -171,7 +171,7 @@ router.post('/login', authLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -180,12 +180,12 @@ router.get('/me', verifyToken, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: 'ユーザーが見つかりません' });
     }
     res.json({ user });
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -195,18 +195,18 @@ router.put('/update-password', verifyToken, async (req, res) => {
     const { currentPassword, newPassword } = req.body;
 
     if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
-      return res.status(400).json({ error: 'New password must be at least 8 characters' });
+      return res.status(400).json({ error: '新しいパスワードは8文字以上で入力してください' });
     }
 
     const user = await User.findById(req.user.id);
 
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: 'ユーザーが見つかりません' });
     }
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
     if (!isMatch) {
-      return res.status(400).json({ error: 'Incorrect current password' });
+      return res.status(400).json({ error: '現在のパスワードが正しくありません' });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -216,10 +216,10 @@ router.put('/update-password', verifyToken, async (req, res) => {
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
-    res.json({ message: 'Password updated successfully' });
+    res.json({ message: 'パスワードを更新しました' });
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -231,7 +231,7 @@ router.get('/users', verifyToken, requireRole('admin', 'hr'), async (req, res) =
     res.json(users);
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -249,32 +249,32 @@ router.put('/users/:id', verifyToken, async (req, res) => {
 
     const targetUser = await User.findById(req.params.id);
     if (!targetUser) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: 'ユーザーが見つかりません' });
     }
 
     const canHREdit = isHR && targetUser.role === 'support';
 
     // Non-admins and non-HR (or HR touching non-support) can only touch their own account
     if (!isAdmin && !isSelf && !canHREdit) {
-      return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+      return res.status(403).json({ error: 'この操作の権限がありません' });
     }
 
     const { username, role, password, assignedPartners, assignedBranches } = req.body;
     const duties = normalizeDuties(req.body.duties);
     if (req.body.duties !== undefined && !isAdmin) {
-      return res.status(403).json({ error: 'Forbidden: only admins can change duties' });
+      return res.status(403).json({ error: '担当業務を変更できるのは管理者のみです' });
     }
 
     // Prevent role escalation by non-admins
     if (role && !isAdmin) {
-      return res.status(403).json({ error: 'Forbidden: only admins can change roles' });
+      return res.status(403).json({ error: '権限区分を変更できるのは管理者のみです' });
     }
 
     // Username uniqueness check (exclude the target user)
     if (username) {
       const existingUser = await User.findOne({ username: username.trim(), _id: { $ne: req.params.id } });
       if (existingUser) {
-        return res.status(400).json({ error: 'Username already exists' });
+        return res.status(400).json({ error: 'このユーザー名は既に使用されています' });
       }
     }
 
@@ -296,7 +296,7 @@ router.put('/users/:id', verifyToken, async (req, res) => {
     let incFields = {};
     if (password) {
       if (!password || password.length < 8) {
-        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+        return res.status(400).json({ error: 'パスワードは8文字以上で入力してください' });
       }
       const salt = await bcrypt.genSalt(10);
       updateFields.password = await bcrypt.hash(password, salt);
@@ -304,7 +304,7 @@ router.put('/users/:id', verifyToken, async (req, res) => {
     }
 
     if (Object.keys(updateFields).length === 0) {
-      return res.status(400).json({ error: 'No valid fields provided for update' });
+      return res.status(400).json({ error: '更新する項目がありません' });
     }
 
     const updateOp = { $set: updateFields };
@@ -319,7 +319,7 @@ router.put('/users/:id', verifyToken, async (req, res) => {
     res.json(updatedUser);
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 
@@ -328,23 +328,23 @@ router.delete('/users/:id', verifyToken, requireRole('admin', 'hr'), async (req,
   try {
     const targetUser = await User.findById(req.params.id);
     if (!targetUser) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: 'ユーザーが見つかりません' });
     }
 
     if (req.user.id === targetUser._id.toString()) {
-      return res.status(400).json({ error: 'Cannot delete your own account' });
+      return res.status(400).json({ error: '自分のアカウントは削除できません' });
     }
 
     if (req.user.role === 'hr' && targetUser.role !== 'support') {
-      return res.status(403).json({ error: 'HR department can only delete Support Department users' });
+      return res.status(403).json({ error: '人事部門が削除できるのはサポート部門のユーザーのみです' });
     }
 
     await User.findByIdAndDelete(req.params.id);
     console.info(`[SECURITY AUDIT] User deleted: "${targetUser.username}" (role: ${targetUser.role}) by ${req.user.role} "${req.user.username}"`);
-    res.json({ message: 'User deleted successfully', id: req.params.id });
+    res.json({ message: 'ユーザーを削除しました', id: req.params.id });
   } catch (error) {
     console.error('Server Error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: 'サーバーエラーが発生しました' });
   }
 });
 

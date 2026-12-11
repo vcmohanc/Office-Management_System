@@ -137,14 +137,14 @@ router.get('/', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res)
     res.json(cases);
   } catch (error) {
     console.error('Error fetching cases:', error);
-    res.status(500).json({ message: 'Server error fetching cases' });
+    res.status(500).json({ message: '案件を取得できませんでした' });
   }
 });
 
 router.get('/:id', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const caseItem = await Case.findOne(buildCaseQuery(req.params.id));
-    if (!caseItem) return res.status(404).json({ message: 'Case not found' });
+    if (!caseItem) return res.status(404).json({ message: '案件が見つかりません' });
 
     // Enforce data isolation for support role: only own registered cases
     if (req.user.role === 'support') {
@@ -153,14 +153,14 @@ router.get('/:id', verifyToken, requirePermission('VIEW_RECORDS'), async (req, r
       const isOwner = usernames.includes(caseItem.registered_by);
 
       if (!isOwner) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to access this case' });
+        return res.status(403).json({ error: 'この案件を閲覧する権限がありません' });
       }
     }
 
     res.json(caseItem);
   } catch (error) {
     console.error('Error fetching case:', error);
-    res.status(500).json({ message: 'Error fetching case' });
+    res.status(500).json({ message: '案件を取得できませんでした' });
   }
 });
 router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
@@ -182,7 +182,7 @@ router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
     }
     validatedData.payment_process_type = processType;
 
-    // 郵送費など: 処理金額 = MIN(実費, 上限). Over-limit amounts are accepted; only the limit is processed.
+    // 郵送費など：上限を超えても受け付け、入力した金額のまま処理する（上限は目安）
     await applyLimitToRegistration(validatedData, ['total_expense', 'final_total_amount']);
 
     const hostCompanyPairing = isHostCompanyPairing(validatedData.advancer_category, validatedData.bearing_party);
@@ -191,7 +191,7 @@ router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
       validatedData.case_type = 'Host Company Case';
       if (validatedData.collection_method && !isValidCollectionMethodForPairing(validatedData.collection_method, validatedData.advancer_category, validatedData.bearing_party)) {
         return res.status(400).json({ 
-          message: 'ホスト会社案件（VC ↔ Farm）の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
+          message: 'VCとクライアント（農家）の間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
         });
       }
     } else if (validatedData.isHostCompanyCase === undefined) {
@@ -224,16 +224,16 @@ router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
   } catch (error) {
     console.error('Error creating case:', error);
     if (error?.name === 'ZodError') {
-      return res.status(400).json({ message: 'Validation error: ' + error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', '), errors: error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください: ' + error.errors.map(e => e.path.join('.')).join(', '), errors: error.errors });
     }
-    res.status(400).json({ message: 'Error creating case' });
+    res.status(400).json({ message: '案件を登録できませんでした' });
   }
 });
 router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
   try {
     const existing = await Case.findOne(buildCaseQuery(req.params.id));
     if (!existing) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
     if (existing.status === CANCELLED) {
       return res.status(409).json({ message: '取消済みの案件は編集できません' });
@@ -247,7 +247,7 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to modify this case' });
+        return res.status(403).json({ error: 'この案件を編集する権限がありません' });
       }
     }
 
@@ -262,7 +262,7 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
         validatedData.case_type = 'Host Company Case';
         if (col && !isValidCollectionMethodForPairing(col, adv, bear)) {
           return res.status(400).json({ 
-            message: 'ホスト会社案件（VC ↔ Farm）の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
+            message: 'VCとクライアント（農家）の間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
           });
         }
       }
@@ -287,14 +287,14 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updatedCase) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
     await auditRecordEdit({ kind: 'case', beforeDoc: existing.toObject(), afterDoc: updatedCase.toObject(), changedKeys: Object.keys(validatedData), req, code: updatedCase.case_id });
     await syncPlannedAmount(updatedCase, 'case', existing.expense_amount);
     res.json(updatedCase);
   } catch (error) {
     console.error('Error updating case:', error);
-    res.status(500).json({ message: 'Server error updating case' });
+    res.status(500).json({ message: '案件を更新できませんでした' });
   }
 });
 
@@ -302,23 +302,23 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
   try {
     const { status, statusMessage, newMessage, clearSupportUpdatedFields, hasSupportNotification, hasAccountNotification } = req.body;
     if (!status) {
-      return res.status(400).json({ message: 'Status is required' });
+      return res.status(400).json({ message: 'ステータスを指定してください' });
     }
     // Support role may only resubmit
     if (req.user.role === 'support' && status !== 'RESUBMITTED') {
-      return res.status(403).json({ message: 'Support role may only set status to RESUBMITTED' });
+      return res.status(403).json({ message: 'サポート部門は「再提出」以外のステータスに変更できません' });
     }
 
     const existing = await Case.findOne(buildCaseQuery(req.params.id));
     if (!existing) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
 
     if (req.user.role === 'support') {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to update this case' });
+        return res.status(403).json({ error: 'この案件を更新する権限がありません' });
       }
     }
 
@@ -364,7 +364,7 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
     );
     
     if (!updatedCase) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
     
     // 承認したときに精算・回収の処理を作る
@@ -378,7 +378,7 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
     res.json(updatedCase);
   } catch (error) {
     console.error('Error updating case status:', error);
-    res.status(500).json({ message: 'Server error updating status' });
+    res.status(500).json({ message: 'ステータスを更新できませんでした' });
   }
 });
 
@@ -398,7 +398,7 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     } = req.body;
 
     if (!isConfirmed) {
-      return res.status(400).json({ message: 'Settlement must be confirmed' });
+      return res.status(400).json({ message: '精算内容を確認してください' });
     }
 
     const processedBy = req.user.username;
@@ -406,10 +406,10 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     // Verify case exists
     const existingCase = await Case.findOne(buildCaseQuery(caseId));
     if (!existingCase) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
     if (existingCase.status === 'Completed') {
-      return res.status(409).json({ message: 'Case is already settled and cannot be re-settled' });
+      return res.status(409).json({ message: 'この案件は精算済みのため、再度精算できません' });
     }
     if (existingCase.status === CANCELLED || existingCase.status === ON_HOLD) {
       return res.status(409).json({ message: '取消・保留中の案件は精算できません' });
@@ -429,7 +429,7 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     // Verify financials with floating point tolerance
     const calculatedNet = financials.claimAmount - (financials.deductions || 0);
     if (Math.abs(calculatedNet - financials.netPayable) > 0.01) {
-      return res.status(400).json({ message: 'Net payable mismatch' });
+      return res.status(400).json({ message: '差引支払額が一致しません' });
     }
 
     const settlement = new Settlement({
@@ -474,10 +474,10 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     await existingCase.save();
     await afterLegacyProcessing(existingCase, 'case', req, 'SETTLEMENT', financials.netPayable);
 
-    res.status(201).json({ message: 'Settlement processed successfully', settlement });
+    res.status(201).json({ message: '精算を登録しました', settlement });
   } catch (error) {
     console.error('Error processing settlement:', error);
-    res.status(500).json({ message: 'Server error processing settlement' });
+    res.status(500).json({ message: '精算を登録できませんでした' });
   }
 });
 // 物理削除は admin が「申請中」の案件にだけ使える。それ以外は取消（POST /:id/cancel）を使う
@@ -486,7 +486,7 @@ router.delete('/:id', requirePermission('DELETE_RECORD'), async (req, res) => {
     const caseId = req.params.id;
     const existing = await Case.findOne(buildCaseQuery(caseId));
     if (!existing) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
     const hasItems = await ProcessingItem.exists({ 'source.kind': 'case', 'source.id': String(existing._id) });
     if (req.user.role !== 'admin' || isPostApproval(existing.status) || existing.status === CANCELLED || hasItems) {
@@ -494,10 +494,10 @@ router.delete('/:id', requirePermission('DELETE_RECORD'), async (req, res) => {
     }
     const deletedCase = await Case.findOneAndDelete(buildCaseQuery(caseId));
     await writeAudit({ kind: 'case', id: existing._id, code: existing.case_id, action: 'DELETE', req, before: { status: existing.status, expense_type: existing.expense_type, expense_amount: existing.expense_amount } });
-    res.json({ message: 'Case deleted successfully', deletedCase });
+    res.json({ message: '案件を削除しました', deletedCase });
   } catch (error) {
     console.error('Error deleting case:', error);
-    res.status(500).json({ message: 'Server error deleting case' });
+    res.status(500).json({ message: '案件を削除できませんでした' });
   }
 });
 
@@ -506,7 +506,7 @@ router.post('/:id/deduct-term', requirePermission('UPDATE_PROCESSING'), async (r
     const caseId = req.params.id;
     const existingCase = await Case.findOne(buildCaseQuery(caseId));
     if (!existingCase) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
     if (existingCase.status === CANCELLED || existingCase.status === ON_HOLD) {
       return res.status(409).json({ message: '取消・保留中の案件は天引きできません' });
@@ -535,10 +535,10 @@ router.post('/:id/deduct-term', requirePermission('UPDATE_PROCESSING'), async (r
     await afterLegacyProcessing(existingCase, 'case', req, 'COLLECTION', existingCase.monthly_deduction);
     caseEvents.emit('CASE_UPDATED', existingCase);
 
-    res.status(200).json({ message: 'Term deducted successfully', case: existingCase });
+    res.status(200).json({ message: '給与天引きを登録しました', case: existingCase });
   } catch (error) {
     console.error('Error deducting term:', error);
-    res.status(500).json({ message: 'Server error deducting term' });
+    res.status(500).json({ message: '給与天引きを登録できませんでした' });
   }
 });
 
@@ -546,22 +546,22 @@ router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), asy
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) {
-      return res.status(400).json({ message: 'Message text is required' });
+      return res.status(400).json({ message: 'メッセージを入力してください' });
     }
     if (text.length > 5000) {
-      return res.status(400).json({ message: 'Message text cannot exceed 5000 characters' });
+      return res.status(400).json({ message: 'メッセージは5000文字以内で入力してください' });
     }
 
     const existing = await Case.findOne(buildCaseQuery(req.params.id));
     if (!existing) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
 
     if (req.user.role === 'support') {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to post messages to this case' });
+        return res.status(403).json({ error: 'この案件にメッセージを送信する権限がありません' });
       }
     }
 
@@ -587,7 +587,7 @@ router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), asy
     );
 
     if (!updatedCase) {
-      return res.status(404).json({ message: 'Case not found' });
+      return res.status(404).json({ message: '案件が見つかりません' });
     }
 
     caseEvents.emit('CASE_UPDATED', updatedCase);
@@ -595,20 +595,20 @@ router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), asy
     res.status(201).json(updatedCase.messages);
   } catch (error) {
     console.error('Error adding message:', error);
-    res.status(500).json({ message: 'Server error adding message' });
+    res.status(500).json({ message: 'メッセージを送信できませんでした' });
   }
 });
 
 router.all('/:id/messages/read', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const existing = await Case.findOne(buildCaseQuery(req.params.id));
-    if (!existing) return res.status(404).json({ message: 'Case not found' });
+    if (!existing) return res.status(404).json({ message: '案件が見つかりません' });
 
     if (req.user.role === 'support') {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to access messages for this case' });
+        return res.status(403).json({ error: 'この案件のメッセージを閲覧する権限がありません' });
       }
     }
 
@@ -622,10 +622,10 @@ router.all('/:id/messages/read', verifyToken, requirePermission('VIEW_RECORDS'),
       },
       { returnDocument: 'after' }
     );
-    if (!updatedCase) return res.status(404).json({ message: 'Case not found' });
+    if (!updatedCase) return res.status(404).json({ message: '案件が見つかりません' });
     res.status(200).json(updatedCase.messages || []);
   } catch (error) {
-    res.status(500).json({ message: 'Error marking messages as read' });
+    res.status(500).json({ message: 'メッセージを既読にできませんでした' });
   }
 });
 

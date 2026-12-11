@@ -22,7 +22,7 @@ router.post('/import', requireRole('admin'), async (req, res) => {
     ];
 
     if (!ALLOWED.includes(collection)) {
-      return res.status(400).json({ error: `Collection "${collection}" not allowed` });
+      return res.status(400).json({ error: `コレクション「${collection}」はインポートできません` });
     }
     if (!Array.isArray(docs) || docs.length === 0) {
       return res.json({ upserted: 0, modified: 0, skipped: 0 });

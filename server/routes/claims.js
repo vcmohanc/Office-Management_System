@@ -32,7 +32,7 @@ export const buildClaimQuery = (id) => {
   return { claim_id: id };
 };
 
-registerLifecycleRoutes(router, { Model: Claim, buildQuery: buildClaimQuery, kind: 'claim', codeField: 'claim_id', label: '請求' });
+registerLifecycleRoutes(router, { Model: Claim, buildQuery: buildClaimQuery, kind: 'claim', codeField: 'claim_id', label: 'スタッフ経費精算' });
 
 router.get('/', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
@@ -56,14 +56,14 @@ router.get('/', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res)
     res.json(claims);
   } catch (error) {
     console.error('Error fetching claims:', error);
-    res.status(500).json({ message: 'Server error fetching claims' });
+    res.status(500).json({ message: 'スタッフ経費精算を取得できませんでした' });
   }
 });
 
 router.get('/:id', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const claim = await Claim.findOne(buildClaimQuery(req.params.id));
-    if (!claim) return res.status(404).json({ message: 'Claim not found' });
+    if (!claim) return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
 
     // Enforce data isolation for support role: only own registered claims
     if (req.user.role === 'support') {
@@ -72,21 +72,21 @@ router.get('/:id', verifyToken, requirePermission('VIEW_RECORDS'), async (req, r
       const isOwner = usernames.includes(claim.registered_by);
 
       if (!isOwner) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to access this claim' });
+        return res.status(403).json({ error: 'このスタッフ経費精算を閲覧する権限がありません' });
       }
     }
 
     res.json(claim);
   } catch (error) {
     console.error('Error fetching claim:', error);
-    res.status(500).json({ message: 'Server error fetching claim' });
+    res.status(500).json({ message: 'スタッフ経費精算を取得できませんでした' });
   }
 });
 
 const claimSchemaZod = z.object({
-  full_name: z.string().min(1, 'Full name is required').max(200),
-  staff_id: z.string().min(1, 'Staff ID is required').max(100),
-  location: z.string().min(1, 'Location is required').max(200),
+  full_name: z.string().min(1, '氏名を入力してください').max(200),
+  staff_id: z.string().min(1, 'スタッフIDを入力してください').max(100),
+  location: z.string().min(1, '勤務地を入力してください').max(200),
   branch_farm_name: z.string().max(200).optional().nullable(),
   partner_id: z.string().max(100).optional().nullable(),
   partner_name: z.string().max(200).optional().nullable(),
@@ -94,10 +94,10 @@ const claimSchemaZod = z.object({
   visa_status: z.string().max(100).optional().nullable(),
   visa_available_time: z.string().max(100).optional().nullable(),
 
-  expense_type: z.string().min(1, 'Expense type is required').max(100),
-  advancer_category: z.string().min(1, 'Advancer category is required').max(100),
+  expense_type: z.string().min(1, '費用種別を選択してください').max(100),
+  advancer_category: z.string().min(1, '立替者を選択してください').max(100),
   payment_process_types: z.string().max(100).optional(), // decided on the server from 立替者 × 負担先
-  bearing_party: z.string().min(1, 'Bearing party is required').max(100),
+  bearing_party: z.string().min(1, '費用負担先を選択してください').max(100),
   expense_amount: z.number().min(0),
   actual_amount: z.number().min(0).optional().nullable(), // 実費
   limit_amount: z.number().min(0).optional().nullable(), // 上限 shown on the screen
@@ -131,7 +131,7 @@ const claimSchemaZod = z.object({
   collection_method: z.string().max(100).optional().nullable(),
   installment_plan: z.string().max(100).optional().nullable(),
   installment_count: z.number().min(1),
-  collection_start_month: z.string().min(1, 'Collection start month is required').max(20),
+  collection_start_month: z.string().min(1, '回収開始月を入力してください').max(20),
   monthly_deduction: z.number().min(0),
   labor_consent: z.boolean().optional(),
   isHostCompanyCase: z.boolean().optional(),
@@ -166,7 +166,7 @@ router.post('/', requirePermission('CREATE_STAFF_CLAIM'), async (req, res) => {
     }
     validatedData.payment_process_types = processType;
 
-    // 郵送費など: 処理金額 = MIN(実費, 上限). Over-limit amounts are accepted; only the limit is processed.
+    // 郵送費など：上限を超えても受け付け、入力した金額のまま処理する（上限は目安）
     await applyLimitToRegistration(validatedData, ['total_expense_amount', 'final_total_amount']);
 
     const hostCompanyPairing = isHostCompanyPairing(validatedData.advancer_category, validatedData.bearing_party);
@@ -174,7 +174,7 @@ router.post('/', requirePermission('CREATE_STAFF_CLAIM'), async (req, res) => {
       validatedData.isHostCompanyCase = true;
       if (validatedData.collection_method && !isValidCollectionMethodForPairing(validatedData.collection_method, validatedData.advancer_category, validatedData.bearing_party)) {
         return res.status(400).json({ 
-          message: 'ホスト会社案件（VC ↔ Farm）の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
+          message: 'VCとクライアント（農家）の間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
         });
       }
     }
@@ -201,9 +201,9 @@ router.post('/', requirePermission('CREATE_STAFF_CLAIM'), async (req, res) => {
   } catch (error) {
     console.error('Error saving claim:', error);
     if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: 'Validation error', errors: error.issues || error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: 'Failed to save claim' });
+    res.status(500).json({ message: 'スタッフ経費精算を保存できませんでした' });
   }
 });
 // 物理削除は admin が「申請中」の請求にだけ使える。それ以外は取消（POST /:id/cancel）を使う
@@ -212,28 +212,28 @@ router.delete('/:id', requirePermission('DELETE_RECORD'), async (req, res) => {
     const claimId = req.params.id;
     const existing = await Claim.findOne(buildClaimQuery(claimId));
     if (!existing) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
     const hasItems = await ProcessingItem.exists({ 'source.kind': 'claim', 'source.id': String(existing._id) });
     if (req.user.role !== 'admin' || isPostApproval(existing.status) || existing.status === CANCELLED || hasItems) {
-      return res.status(409).json({ message: '削除はできません。「取消」を使ってください（削除は管理者が申請中の請求にだけ使えます）' });
+      return res.status(409).json({ message: '削除はできません。「取消」を使ってください（削除は管理者が申請中のスタッフ経費精算にだけ使えます）' });
     }
     const deletedClaim = await Claim.findOneAndDelete(buildClaimQuery(claimId));
     await writeAudit({ kind: 'claim', id: existing._id, code: existing.claim_id, action: 'DELETE', req, before: { status: existing.status, expense_type: existing.expense_type, expense_amount: existing.expense_amount } });
-    res.json({ message: 'Claim deleted successfully', deletedClaim });
+    res.json({ message: 'スタッフ経費精算を削除しました', deletedClaim });
   } catch (error) {
     console.error('Error deleting claim:', error);
-    res.status(500).json({ message: 'Server error deleting claim' });
+    res.status(500).json({ message: 'スタッフ経費精算を削除できませんでした' });
   }
 });
 router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
   try {
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
     if (!existing) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
     if (existing.status === CANCELLED) {
-      return res.status(409).json({ message: '取消済みの請求は編集できません' });
+      return res.status(409).json({ message: '取消済みのスタッフ経費精算は編集できません' });
     }
     const editError = checkSupportEditable(req.user, existing);
     if (editError) {
@@ -244,7 +244,7 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to modify this claim' });
+        return res.status(403).json({ error: 'このスタッフ経費精算を編集する権限がありません' });
       }
     }
 
@@ -257,7 +257,7 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
         validatedData.isHostCompanyCase = true;
         if (col && !isValidCollectionMethodForPairing(col, adv, bear)) {
           return res.status(400).json({ 
-            message: 'ホスト会社案件（VC ↔ Farm）の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
+            message: 'VCとクライアント（農家）の間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
           });
         }
       }
@@ -282,14 +282,14 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updatedClaim) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
     await auditRecordEdit({ kind: 'claim', beforeDoc: existing.toObject(), afterDoc: updatedClaim.toObject(), changedKeys: Object.keys(validatedData), req, code: updatedClaim.claim_id });
     await syncPlannedAmount(updatedClaim, 'claim', existing.expense_amount);
     res.json(updatedClaim);
   } catch (error) {
     console.error('Error updating claim:', error);
-    res.status(500).json({ message: 'Server error updating claim' });
+    res.status(500).json({ message: 'スタッフ経費精算を更新できませんでした' });
   }
 });
 
@@ -297,23 +297,23 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
   try {
     const { status, statusMessage, newMessage, clearSupportUpdatedFields, hasSupportNotification, hasAccountNotification } = req.body;
     if (!status) {
-      return res.status(400).json({ message: 'Status is required' });
+      return res.status(400).json({ message: 'ステータスを指定してください' });
     }
     // Support role may only resubmit
     if (req.user.role === 'support' && status !== 'RESUBMITTED') {
-      return res.status(403).json({ message: 'Support role may only set status to RESUBMITTED' });
+      return res.status(403).json({ message: 'サポート部門は「再提出」以外のステータスに変更できません' });
     }
 
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
     if (!existing) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
 
     if (req.user.role === 'support') {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to update this claim' });
+        return res.status(403).json({ error: 'このスタッフ経費精算を更新する権限がありません' });
       }
     }
 
@@ -359,7 +359,7 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
     );
     
     if (!updatedClaim) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
     
     // 承認したときに精算・回収の処理を作る
@@ -373,7 +373,7 @@ router.patch('/:id/status', requirePermission('VIEW_RECORDS'), async (req, res) 
     res.json(updatedClaim);
   } catch (error) {
     console.error('Error updating claim status:', error);
-    res.status(500).json({ message: 'Server error updating status' });
+    res.status(500).json({ message: 'ステータスを更新できませんでした' });
   }
 });
 
@@ -381,22 +381,22 @@ router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), asy
   try {
     const { text } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) {
-      return res.status(400).json({ message: 'Message text is required' });
+      return res.status(400).json({ message: 'メッセージを入力してください' });
     }
     if (text.length > 5000) {
-      return res.status(400).json({ message: 'Message text cannot exceed 5000 characters' });
+      return res.status(400).json({ message: 'メッセージは5000文字以内で入力してください' });
     }
 
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
     if (!existing) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
 
     if (req.user.role === 'support') {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to post messages to this claim' });
+        return res.status(403).json({ error: 'このスタッフ経費精算にメッセージを送信する権限がありません' });
       }
     }
 
@@ -422,7 +422,7 @@ router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), asy
     );
 
     if (!updatedClaim) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
 
     caseEvents.emit('CASE_UPDATED', updatedClaim);
@@ -430,7 +430,7 @@ router.post('/:id/messages', verifyToken, requirePermission('VIEW_RECORDS'), asy
     res.status(201).json(updatedClaim.messages);
   } catch (error) {
     console.error('Error adding message:', error);
-    res.status(500).json({ message: 'Server error adding message' });
+    res.status(500).json({ message: 'メッセージを送信できませんでした' });
   }
 });
 
@@ -439,10 +439,10 @@ router.post('/:id/deduct-term', requirePermission('UPDATE_PROCESSING'), async (r
     const claimId = req.params.id;
     const existingClaim = await Claim.findOne(buildClaimQuery(claimId));
     if (!existingClaim) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
     if (existingClaim.status === CANCELLED || existingClaim.status === ON_HOLD) {
-      return res.status(409).json({ message: '取消・保留中の請求は天引きできません' });
+      return res.status(409).json({ message: '取消・保留中のスタッフ経費精算は天引きできません' });
     }
 
     // Increment paidTerms
@@ -468,10 +468,10 @@ router.post('/:id/deduct-term', requirePermission('UPDATE_PROCESSING'), async (r
     await afterLegacyProcessing(existingClaim, 'claim', req, 'COLLECTION', existingClaim.monthly_deduction);
     caseEvents.emit('CASE_UPDATED', existingClaim);
 
-    res.status(200).json({ message: 'Term deducted successfully', claim: existingClaim });
+    res.status(200).json({ message: '給与天引きを登録しました', claim: existingClaim });
   } catch (error) {
     console.error('Error deducting term:', error);
-    res.status(500).json({ message: 'Server error deducting term' });
+    res.status(500).json({ message: '給与天引きを登録できませんでした' });
   }
 });
 
@@ -492,19 +492,19 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     const processedBy = req.user.username;
 
     if (!isConfirmed) {
-      return res.status(400).json({ message: 'Settlement must be confirmed' });
+      return res.status(400).json({ message: '精算内容を確認してください' });
     }
 
     // Verify claim exists
     const existingClaim = await Claim.findOne(buildClaimQuery(claimId));
     if (!existingClaim) {
-      return res.status(404).json({ message: 'Claim not found' });
+      return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     }
     if (existingClaim.status === 'Completed') {
-      return res.status(409).json({ message: 'Claim is already settled and cannot be re-settled' });
+      return res.status(409).json({ message: 'このスタッフ経費精算は精算済みのため、再度精算できません' });
     }
     if (existingClaim.status === CANCELLED || existingClaim.status === ON_HOLD) {
-      return res.status(409).json({ message: '取消・保留中の請求は精算できません' });
+      return res.status(409).json({ message: '取消・保留中のスタッフ経費精算は精算できません' });
     }
 
     // Validate financial amounts are positive numbers
@@ -521,7 +521,7 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     // Verify financials with floating point tolerance
     const calculatedNet = financials.claimAmount - (financials.deductions || 0);
     if (Math.abs(calculatedNet - financials.netPayable) > 0.01) {
-      return res.status(400).json({ message: 'Net payable mismatch' });
+      return res.status(400).json({ message: '差引支払額が一致しません' });
     }
 
     const settlement = new Settlement({
@@ -566,23 +566,23 @@ router.post('/:id/settle', requirePermission('UPDATE_PROCESSING'), async (req, r
     await existingClaim.save();
     await afterLegacyProcessing(existingClaim, 'claim', req, 'SETTLEMENT', financials.netPayable);
 
-    res.status(201).json({ message: 'Settlement processed successfully', settlement });
+    res.status(201).json({ message: '精算を登録しました', settlement });
   } catch (error) {
     console.error('Error processing settlement:', error);
-    res.status(500).json({ message: 'Server error processing settlement' });
+    res.status(500).json({ message: '精算を登録できませんでした' });
   }
 });
 
 router.all('/:id/messages/read', verifyToken, requirePermission('VIEW_RECORDS'), async (req, res) => {
   try {
     const existing = await Claim.findOne(buildClaimQuery(req.params.id));
-    if (!existing) return res.status(404).json({ message: 'Claim not found' });
+    if (!existing) return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
 
     if (req.user.role === 'support') {
       const currentUser = await User.findById(req.user.id).select('username').lean();
       const usernames = [req.user.username, currentUser?.username].filter(Boolean);
       if (!usernames.includes(existing.registered_by)) {
-        return res.status(403).json({ error: 'Forbidden: you do not have permission to access messages for this claim' });
+        return res.status(403).json({ error: 'このスタッフ経費精算のメッセージを閲覧する権限がありません' });
       }
     }
 
@@ -596,10 +596,10 @@ router.all('/:id/messages/read', verifyToken, requirePermission('VIEW_RECORDS'),
       },
       { returnDocument: 'after' }
     );
-    if (!updatedClaim) return res.status(404).json({ message: 'Claim not found' });
+    if (!updatedClaim) return res.status(404).json({ message: 'スタッフ経費精算が見つかりません' });
     res.status(200).json(updatedClaim.messages || []);
   } catch (error) {
-    res.status(500).json({ message: 'Error marking messages as read' });
+    res.status(500).json({ message: 'メッセージを既読にできませんでした' });
   }
 });
 

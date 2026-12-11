@@ -41,7 +41,7 @@ describe('Security Critical Fixes (SEC-CRIT-01, 02, 03)', () => {
 
       const resLedger = await request(app).get('/api/cases/case-123/ledger');
       expect(resLedger.status).toBe(403);
-      expect(resLedger.body.error).toContain('insufficient permissions');
+      expect(resLedger.body.error).toContain('権限がありません');
 
       const resPay = await request(app).put('/api/cases/case-123/terms/1/pay').send({});
       expect(resPay.status).toBe(403);

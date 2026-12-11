@@ -149,7 +149,7 @@ describe('Settlement Life-Cycle Integration', () => {
 
       expect(response.status).toBe(400);
       const errs = Array.isArray(response.body.error) ? response.body.error : [];
-      expect(errs.some(e => e.message?.includes('Bank details are required'))).toBe(true);
+      expect(errs.some(e => e.message?.includes('口座情報を入力してください'))).toBe(true);
     });
 
     it('should accept bank_transfer payment if bank details are provided', async () => {

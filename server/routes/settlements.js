@@ -10,7 +10,7 @@ router.get('/case/:caseId', requirePermission('VIEW_PROCESSING'), async (req, re
     res.json(settlements);
   } catch (error) {
     console.error('Error fetching settlements:', error);
-    res.status(500).json({ message: 'Server error fetching settlements' });
+    res.status(500).json({ message: '精算情報を取得できませんでした' });
   }
 });
 

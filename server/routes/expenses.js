@@ -24,7 +24,7 @@ router.get('/postal-rates', async (req, res) => {
     res.json({});
   } catch (error) {
     console.error('Error fetching postal rates matrix:', error);
-    res.status(500).json({ message: 'Server error fetching postal rates matrix' });
+    res.status(500).json({ message: '郵送料金表を取得できませんでした' });
   }
 });
 
@@ -33,7 +33,7 @@ router.put('/postal-rates', requireRole('admin', 'account'), async (req, res) =>
   try {
     const rates = req.body;
     if (!rates || typeof rates !== 'object') {
-      return res.status(400).json({ message: 'Invalid payload: expected rates dictionary' });
+      return res.status(400).json({ message: '料金表のデータ形式が正しくありません' });
     }
 
     await Option.findOneAndUpdate(
@@ -42,10 +42,10 @@ router.put('/postal-rates', requireRole('admin', 'account'), async (req, res) =>
       { upsert: true, new: true }
     );
 
-    res.json({ message: 'Postal rates matrix saved successfully' });
+    res.json({ message: '郵送料金表を保存しました' });
   } catch (error) {
     console.error('Error saving postal rates matrix:', error);
-    res.status(500).json({ message: 'Server error saving postal rates matrix' });
+    res.status(500).json({ message: '郵送料金表を保存できませんでした' });
   }
 });
 
@@ -66,7 +66,7 @@ router.get('/japanese-regions', async (req, res) => {
     res.json([]);
   } catch (error) {
     console.error('Error fetching Japanese regions config:', error);
-    res.status(500).json({ message: 'Server error fetching Japanese regions' });
+    res.status(500).json({ message: '地域設定を取得できませんでした' });
   }
 });
 
@@ -75,7 +75,7 @@ router.put('/japanese-regions', requireRole('admin', 'account'), async (req, res
   try {
     const regions = req.body;
     if (!Array.isArray(regions)) {
-      return res.status(400).json({ message: 'Invalid payload: expected regions array' });
+      return res.status(400).json({ message: '地域設定のデータ形式が正しくありません' });
     }
 
     await Option.findOneAndUpdate(
@@ -84,10 +84,10 @@ router.put('/japanese-regions', requireRole('admin', 'account'), async (req, res
       { upsert: true, new: true }
     );
 
-    res.json({ message: 'Japanese regions configuration saved successfully' });
+    res.json({ message: '地域設定を保存しました' });
   } catch (error) {
     console.error('Error saving Japanese regions config:', error);
-    res.status(500).json({ message: 'Server error saving Japanese regions' });
+    res.status(500).json({ message: '地域設定を保存できませんでした' });
   }
 });
 
@@ -105,7 +105,7 @@ router.get('/travel-rates', async (req, res) => {
     res.json({});
   } catch (error) {
     console.error('Error fetching travel rates matrix:', error);
-    res.status(500).json({ message: 'Server error fetching travel rates matrix' });
+    res.status(500).json({ message: '交通費料金表を取得できませんでした' });
   }
 });
 
@@ -114,7 +114,7 @@ router.put('/travel-rates', requireRole('admin', 'account'), async (req, res) =>
   try {
     const rates = req.body;
     if (!rates || typeof rates !== 'object') {
-      return res.status(400).json({ message: 'Invalid payload: expected rates dictionary' });
+      return res.status(400).json({ message: '料金表のデータ形式が正しくありません' });
     }
 
     await Option.findOneAndUpdate(
@@ -123,10 +123,10 @@ router.put('/travel-rates', requireRole('admin', 'account'), async (req, res) =>
       { upsert: true, new: true }
     );
 
-    res.json({ message: 'Travel rates matrix saved successfully' });
+    res.json({ message: '交通費料金表を保存しました' });
   } catch (error) {
     console.error('Error saving travel rates matrix:', error);
-    res.status(500).json({ message: 'Server error saving travel rates matrix' });
+    res.status(500).json({ message: '交通費料金表を保存できませんでした' });
   }
 });
 
@@ -143,7 +143,7 @@ router.get('/postal', async (req, res) => {
     res.json(matrix);
   } catch (error) {
     console.error('Error fetching postal charges:', error);
-    res.status(500).json({ message: 'Server error fetching postal charges' });
+    res.status(500).json({ message: '郵送料を取得できませんでした' });
   }
 });
 
@@ -152,7 +152,7 @@ router.put('/postal', requireRole('admin', 'account'), async (req, res) => {
   try {
     const matrix = req.body;
     if (!matrix || typeof matrix !== 'object' || Array.isArray(matrix)) {
-      return res.status(400).json({ message: 'Invalid payload: expected an object matrix' });
+      return res.status(400).json({ message: '料金表のデータ形式が正しくありません' });
     }
 
     for (const [departureId, charges] of Object.entries(matrix)) {
@@ -167,10 +167,10 @@ router.put('/postal', requireRole('admin', 'account'), async (req, res) => {
         { upsert: true, new: true }
       );
     }
-    res.json({ message: 'Postal charges saved successfully' });
+    res.json({ message: '郵送料を保存しました' });
   } catch (error) {
     console.error('Error saving postal charges:', error);
-    res.status(500).json({ message: 'Server error saving postal charges' });
+    res.status(500).json({ message: '郵送料を保存できませんでした' });
   }
 });
 
@@ -187,7 +187,7 @@ router.get('/travel', async (req, res) => {
     res.json(matrix);
   } catch (error) {
     console.error('Error fetching travel charges:', error);
-    res.status(500).json({ message: 'Server error fetching travel charges' });
+    res.status(500).json({ message: '交通費を取得できませんでした' });
   }
 });
 
@@ -196,7 +196,7 @@ router.put('/travel', requireRole('admin', 'account'), async (req, res) => {
   try {
     const matrix = req.body;
     if (!matrix || typeof matrix !== 'object' || Array.isArray(matrix)) {
-      return res.status(400).json({ message: 'Invalid payload: expected an object matrix' });
+      return res.status(400).json({ message: '料金表のデータ形式が正しくありません' });
     }
 
     for (const [departureId, charges] of Object.entries(matrix)) {
@@ -210,10 +210,10 @@ router.put('/travel', requireRole('admin', 'account'), async (req, res) => {
         { upsert: true, new: true }
       );
     }
-    res.json({ message: 'Travel charges saved successfully' });
+    res.json({ message: '交通費を保存しました' });
   } catch (error) {
     console.error('Error saving travel charges:', error);
-    res.status(500).json({ message: 'Server error saving travel charges' });
+    res.status(500).json({ message: '交通費を保存できませんでした' });
   }
 });
 

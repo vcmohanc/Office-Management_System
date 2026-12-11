@@ -9,7 +9,7 @@ export const PATTERN_CONFIG = [
     bearerJP: 'VC',
     flowType: 'Reimburse', // outflow from fund
     flowTypeLabel: '精算',
-    expenseTypes: ['郵便料金', '交通費 / 航空運賃']
+    expenseTypes: ['郵送費', '交通費・フライト代']
   },
   {
     id: 'PTN-2',
@@ -21,19 +21,19 @@ export const PATTERN_CONFIG = [
     bearerJP: 'サービススタッフ',
     flowType: 'Collect', // inflow to fund
     flowTypeLabel: '回収',
-    expenseTypes: ['ビザ申請料', '宿泊費', '語学講習費', '待機寮費']
+    expenseTypes: ['ビザ申請代', '宿泊費', '語学講習費', '待機寮費']
   },
   {
     id: 'PTN-3',
-    flowTitle: 'クライアント → VC',
+    flowTitle: 'クライアント（農家） → VC',
     flowTitleEn: 'Client → VC Fund',
     advancer: 'VC Fund',
     bearer: 'Farm',
     advancerJP: 'VC',
-    bearerJP: 'クライアント',
+    bearerJP: 'クライアント（農家）',
     flowType: 'Collect', // inflow to fund
     flowTypeLabel: '回収',
-    expenseTypes: ['機材費', 'Wi-Fi']
+    expenseTypes: ['備品', 'WIFI']
   },
   {
     id: 'PTN-4',
@@ -49,15 +49,15 @@ export const PATTERN_CONFIG = [
   },
   {
     id: 'PTN-5',
-    flowTitle: 'クライアント → サービススタッフ',
+    flowTitle: 'クライアント（農家） → サービススタッフ',
     flowTitleEn: 'Client → Service Staff',
     advancer: 'Farm',
     bearer: 'Service Staff',
-    advancerJP: 'クライアント',
+    advancerJP: 'クライアント（農家）',
     bearerJP: 'サービススタッフ',
     flowType: 'Transfer', // outside fund
     flowTypeLabel: '振替',
-    expenseTypes: ['病院代 / 薬代']
+    expenseTypes: ['病院代']
   }
 ];
 
@@ -66,11 +66,11 @@ export const PARTY_JP = {
   'VC': 'VC',
   'Service Staff': 'サービススタッフ',
   'Support Staff': 'サポートスタッフ',
-  'Farm': 'クライアント',
-  'ファーム': 'クライアント',
-  'クライアント': 'クライアント',
+  'Farm': 'クライアント（農家）',
+  'ファーム': 'クライアント（農家）',
+  'クライアント': 'クライアント（農家）',
   'Host Company': 'ホスト企業・クライアント',
-  'Dispatch destination: Farm': 'クライアント',
+  'Dispatch destination: Farm': 'クライアント（農家）',
   'Office': 'オフィス',
   'Staff': 'スタッフ'
 };
@@ -103,12 +103,15 @@ export const EXPENSE_TYPE_TO_PATTERN_ID = {
   // PTN-1
   'Postage': 'PTN-1',
   '郵便料金': 'PTN-1', // existing app terminology support
+  '郵送費': 'PTN-1',
   'Transportation / Airfare': 'PTN-1',
   '交通費 / 航空運賃': 'PTN-1',
+  '交通費・フライト代': 'PTN-1',
 
   // PTN-2
   'Visa application fee': 'PTN-2',
   'ビザ申請料': 'PTN-2',
+  'ビザ申請代': 'PTN-2',
   'Accommodation costs': 'PTN-2',
   '宿泊費': 'PTN-2',
   'Language course fees': 'PTN-2',
@@ -134,6 +137,7 @@ export const EXPENSE_TYPE_TO_PATTERN_ID = {
   // PTN-5
   'Hospital fees / Medicine': 'PTN-5',
   '病院代 / 薬代': 'PTN-5',
+  '病院代': 'PTN-5',
   'relocation costs': 'PTN-5',
 };
 

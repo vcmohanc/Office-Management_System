@@ -31,19 +31,19 @@ import { resolveCaseParties } from './caseParties.js';
 describe('expenseRules utils', () => {
   describe('toJP translation helper', () => {
     it('translates known expense types to Japanese', () => {
-      expect(toJP('Postage')).toBe('郵便料金');
-      expect(toJP('Transportation Expenses / Flight Fare')).toBe('交通費 / 航空運賃');
+      expect(toJP('Postage')).toBe('郵送費');
+      expect(toJP('Transportation Expenses / Flight Fare')).toBe('交通費・フライト代');
       expect(toJP('Waiting Dormitory Fee')).toBe('待機寮費');
-      expect(toJP('Hospital/ Drugs Expenses')).toBe('病院費/薬代');
-      expect(toJP('Equipment / Consumable Items')).toBe('備品・消耗品');
-      expect(toJP('Visa Application Fee')).toBe('ビザ申請料');
+      expect(toJP('Hospital/ Drugs Expenses')).toBe('病院代');
+      expect(toJP('Equipment / Consumable Items')).toBe('備品');
+      expect(toJP('Visa Application Fee')).toBe('ビザ申請代');
     });
 
     it('translates known advancer / bearing parties to Japanese', () => {
       expect(toJP('Service Staff')).toBe('サービススタッフ');
       expect(toJP('Support Staff')).toBe('サポートスタッフ');
-      expect(toJP('Farm')).toBe('クライアント');
-      expect(toJP('Dispatch destination: Farm')).toBe('派遣先: クライアント');
+      expect(toJP('Farm')).toBe('クライアント（農家）');
+      expect(toJP('Dispatch destination: Farm')).toBe('クライアント（農家）');
       expect(toJP('Select for each project')).toBe('プロジェクト毎に選択');
     });
 
@@ -393,10 +393,10 @@ describe('expenseRules utils', () => {
     });
   });
 
-  describe('postage limit (処理金額 = MIN(実費, 上限))', () => {
-    it('limits only to the limit when over it', () => {
+  describe('postage limit (上限は目安。処理金額は実費のまま)', () => {
+    it('keeps the entered amount and reports the excess when over the limit', () => {
       const r = applyExpenseLimit(12000, 10000, true);
-      assert.deepStrictEqual(r, { actual: 12000, limit: 10000, processing: 10000, excess: 2000 });
+      assert.deepStrictEqual(r, { actual: 12000, limit: 10000, processing: 12000, excess: 2000 });
     });
 
     it('keeps the actual cost when under the limit', () => {

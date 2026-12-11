@@ -203,7 +203,7 @@ export default function AccountDashboard({ setActiveTab }) {
             </span>
           </div>
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-            保留中の決済
+            申請中の案件
           </p>
           <p className={`text-3xl font-bold mb-2 leading-none ${summaryMetrics.pendingSettlements > 0 ? 'text-amber-500' : 'text-[#162D50]'}`}>
             {loading ? (
@@ -296,7 +296,7 @@ export default function AccountDashboard({ setActiveTab }) {
                             ? 'bg-blue-50 text-blue-700'
                             : 'bg-purple-50 text-purple-700'
                         }`}>
-                          {row.source === 'payment' ? '分割払い' : '決済'}
+                          {row.source === 'payment' ? '分割払い' : '精算'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
@@ -322,7 +322,7 @@ export default function AccountDashboard({ setActiveTab }) {
                               disabled={isDeleting}
                               className="text-xs font-medium text-gray-600 px-3 py-1.5 rounded-md bg-gray-100 hover:bg-gray-200 transition-colors"
                             >
-                              取消
+                              キャンセル
                             </button>
                           </div>
                         ) : (
@@ -349,9 +349,9 @@ export default function AccountDashboard({ setActiveTab }) {
                 <table className="w-full text-left">
                   <thead>
                     <tr className="bg-gray-50 border-b border-gray-200">
-                      <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">案件番号</th>
+                      <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">ケースID</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">スタッフ名</th>
-                      <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">経費種別</th>
+                      <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">費用種別</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">回数</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide text-right">回収額</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">支払日</th>
@@ -384,7 +384,7 @@ export default function AccountDashboard({ setActiveTab }) {
                                 ? 'bg-blue-50 text-blue-700'
                                 : 'bg-purple-50 text-purple-700'
                             }`}>
-                              {row.source === 'payment' ? '分割払い' : '決済'}
+                              {row.source === 'payment' ? '分割払い' : '精算'}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -402,7 +402,7 @@ export default function AccountDashboard({ setActiveTab }) {
                                   disabled={isDeleting}
                                   className="text-xs font-medium text-gray-500 hover:text-gray-700 px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
                                 >
-                                  取消
+                                  キャンセル
                                 </button>
                               </div>
                             ) : (
@@ -474,7 +474,7 @@ export default function AccountDashboard({ setActiveTab }) {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-[#162D50] font-mono text-xs">{c.displayId}</span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                      新た
+                      申請中
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
@@ -517,10 +517,10 @@ export default function AccountDashboard({ setActiveTab }) {
               <table className="w-full text-left">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-                    <th className="px-4 py-3">案件ID</th>
+                    <th className="px-4 py-3">ケースID</th>
                     <th className="px-4 py-3">区分</th>
                     <th className="px-4 py-3">スタッフ名</th>
-                    <th className="px-4 py-3">経費の種類</th>
+                    <th className="px-4 py-3">費用種別</th>
                     <th className="px-4 py-3 text-right">金額</th>
                     <th className="px-4 py-3">申請日</th>
                     <th className="px-4 py-3">ステータス</th>
@@ -556,7 +556,7 @@ export default function AccountDashboard({ setActiveTab }) {
                       </td>
                       <td className="px-4 py-3">
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                          新た
+                          申請中
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">

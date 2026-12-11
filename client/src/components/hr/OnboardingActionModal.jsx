@@ -29,19 +29,19 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
       const updatedEmp = await res.json();
       onComplete(updatedEmp); // updates parent immediately
     } catch(err) {
-      toast.error('Failed to update onboarding status in database');
+      toast.error('オンボーディング状況を更新できませんでした');
       throw err;
     }
   };
 
   const handleDocUpload = async () => {
     if (!docFile) {
-      toast.error('Please select a file first.');
+      toast.error('ファイルを選択してください。');
       return;
     }
     // simple size check 5MB
     if (docFile.size > 5 * 1024 * 1024) {
-      toast.error('File exceeds 5MB limit.');
+      toast.error('ファイルサイズが5MBを超えています。');
       return;
     }
     
@@ -65,22 +65,22 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
       setResolvedItems(newResolved);
       await updateEmployeeStatus(newResolved);
       
-      toast.success('Document uploaded successfully');
+      toast.success('書類をアップロードしました');
       
       if (newResolved.length === pendingItems.length) {
-        toast.success('Onboarding completed. Moved to 未配属スタッフ.');
+        toast.success('オンボーディングが完了しました。未配属スタッフに移動しました。');
         setTimeout(onClose, 1500);
       }
     } catch (err) {
       console.error(err);
-      toast.error('Failed to upload document');
+      toast.error('書類をアップロードできませんでした');
     }
     setLoading(false);
   };
 
   const handleVerification = async () => {
     if (!verificationChecked) {
-      toast.error('Please confirm the details.');
+      toast.error('内容を確認してください。');
       return;
     }
     setLoading(true);
@@ -89,14 +89,14 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
       setResolvedItems(newResolved);
       await updateEmployeeStatus(newResolved);
       
-      toast.success('Verification completed');
+      toast.success('本人確認が完了しました');
       
       if (pendingItems.filter(item => !newResolved.includes(item)).length === 0) {
-        toast.success('Onboarding completed. Moved to 未配属スタッフ.');
+        toast.success('オンボーディングが完了しました。未配属スタッフに移動しました。');
         setTimeout(onClose, 1500);
       }
     } catch (err) {
-      toast.error('Failed to verify');
+      toast.error('本人確認を完了できませんでした');
     }
     setLoading(false);
   };
@@ -105,7 +105,7 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4">
       <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
         <div className="p-4 sm:p-6 border-b border-gray-200 flex justify-between items-center">
-          <h2 className="text-lg sm:text-xl font-bold text-[#162D50] truncate mr-2">アクション Required: {employee.romajiName || employee.katakanaName}</h2>
+          <h2 className="text-lg sm:text-xl font-bold text-[#162D50] truncate mr-2">要対応: {employee.romajiName || employee.katakanaName}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 shrink-0 cursor-pointer"><X className="w-5 h-5 sm:w-6 sm:h-6" /></button>
         </div>
         
@@ -119,15 +119,15 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-md font-bold text-gray-800 flex items-center">
                       {resolved ? <CheckCircle className="w-5 h-5 text-green-500 mr-2" /> : <AlertCircle className="w-5 h-5 text-red-500 mr-2" />}
-                      不足書類の提出 (Missing Documents)
+                      不足書類の提出
                     </h3>
                     <span className={`px-2 py-1 text-xs font-bold rounded ${resolved ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                      {resolved ? 'Completed' : 'Pending'}
+                      {resolved ? '完了' : '未完了'}
                     </span>
                   </div>
                   {!resolved && (
                     <div className="space-y-4">
-                      <p className="text-sm text-gray-600">Please upload the missing required documents. Accepted types: PDF, JPG, PNG (Max 5MB).</p>
+                      <p className="text-sm text-gray-600">不足している必須書類をアップロードしてください。対応形式：PDF、JPG、PNG（最大5MB）</p>
                       <input 
                         type="file" 
                         onChange={(e) => setDocFile(e.target.files[0])} 
@@ -135,7 +135,7 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
                         accept=".pdf,.jpg,.jpeg,.png" 
                       />
                       <button onClick={handleDocUpload} disabled={loading} className="px-4 py-2 bg-[#162D50] text-white rounded-md text-sm font-bold flex items-center hover:bg-[#0f1f38]">
-                        {loading ? <Loader className="w-4 h-4 mr-2 animate-spin" /> : <UploadCloud className="w-4 h-4 mr-2" />} Save Upload
+                        {loading ? <Loader className="w-4 h-4 mr-2 animate-spin" /> : <UploadCloud className="w-4 h-4 mr-2" />} アップロードを保存
                       </button>
                     </div>
                   )}
@@ -149,21 +149,21 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-md font-bold text-gray-800 flex items-center">
                       {resolved ? <CheckCircle className="w-5 h-5 text-green-500 mr-2" /> : <AlertCircle className="w-5 h-5 text-red-500 mr-2" />}
-                      本人確認 (Verification Pending)
+                      本人確認
                     </h3>
                     <span className={`px-2 py-1 text-xs font-bold rounded ${resolved ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                      {resolved ? 'Completed' : 'Pending'}
+                      {resolved ? '完了' : '未完了'}
                     </span>
                   </div>
                   {!resolved && (
                     <div className="space-y-4">
-                      <p className="text-sm text-gray-600">Please verify the identity details of the staff member.</p>
+                      <p className="text-sm text-gray-600">スタッフの本人確認情報を確認してください。</p>
                       <label className="flex items-center text-sm text-gray-700 cursor-pointer">
                         <input type="checkbox" checked={verificationChecked} onChange={(e) => setVerificationChecked(e.target.checked)} className="mr-3 w-4 h-4 rounded text-[#162D50] focus:ring-[#162D50]" />
-                        I have verified all identity details.
+                        すべての本人確認情報を確認しました。
                       </label>
                       <button onClick={handleVerification} disabled={loading} className="px-4 py-2 bg-[#162D50] text-white rounded-md text-sm font-bold flex items-center hover:bg-[#0f1f38]">
-                         {loading && <Loader className="w-4 h-4 mr-2 animate-spin" />} Complete Verification
+                         {loading && <Loader className="w-4 h-4 mr-2 animate-spin" />} 本人確認を完了
                       </button>
                     </div>
                   )}
@@ -177,14 +177,14 @@ export default function OnboardingActionModal({ employee, onClose, onComplete })
           {pendingItems.length === 0 && (
             <div className="text-center py-8">
               <CheckCircle className="w-12 h-12 text-green-500 mx-auto mb-4" />
-              <h3 className="text-lg font-bold text-gray-800">No Action Required</h3>
+              <h3 className="text-lg font-bold text-gray-800">対応が必要な項目はありません</h3>
             </div>
           )}
         </div>
         
         <div className="p-4 border-t border-gray-200 flex justify-end bg-gray-50 rounded-b-lg">
           <button onClick={onClose} className="px-6 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-md flex items-center">
-            閉じる (Close)
+            閉じる
           </button>
         </div>
       </div>

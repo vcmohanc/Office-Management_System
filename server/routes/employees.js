@@ -102,7 +102,7 @@ router.get('/', requireRole('admin', 'hr', 'account', 'support'), async (req, re
     res.json(employees);
   } catch (error) {
     console.error('Error fetching employees:', error);
-    res.status(500).json({ message: 'Server error fetching employees' });
+    res.status(500).json({ message: '従業員情報を取得できませんでした' });
   }
 });
 
@@ -115,9 +115,9 @@ router.post('/', requireRole('admin', 'hr'), async (req, res) => {
   } catch (error) {
     console.error('Error creating employee:', error);
     if (error?.name === 'ZodError') {
-      return res.status(400).json({ message: 'Validation error', errors: error.issues || error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: 'Server error creating employee' });
+    res.status(500).json({ message: '従業員を登録できませんでした' });
   }
 });
 
@@ -130,15 +130,15 @@ router.put('/:id', requireRole('admin', 'hr'), async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!updatedEmployee) {
-      return res.status(404).json({ message: 'Employee not found' });
+      return res.status(404).json({ message: '従業員が見つかりません' });
     }
     res.json(updatedEmployee);
   } catch (error) {
     console.error('Error updating employee:', error);
     if (error?.name === 'ZodError') {
-      return res.status(400).json({ message: 'Validation error', errors: error.issues || error.errors });
+      return res.status(400).json({ message: '入力内容を確認してください', errors: error.issues || error.errors });
     }
-    res.status(500).json({ message: 'Server error updating employee' });
+    res.status(500).json({ message: '従業員情報を更新できませんでした' });
   }
 });
 
@@ -167,7 +167,7 @@ router.post('/:id/visa-renewals', requireRole('admin', 'hr'), async (req, res) =
     res.status(201).json(savedRenewal);
   } catch (error) {
     console.error('Error saving visa renewal:', error);
-    res.status(500).json({ message: 'Server error saving visa renewal' });
+    res.status(500).json({ message: 'ビザ更新情報を保存できませんでした' });
   }
 });
 

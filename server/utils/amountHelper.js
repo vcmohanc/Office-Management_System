@@ -60,8 +60,8 @@ export const validateBackendExpenseAmount = async (expenseType, expenseAmount, l
 };
 
 /**
- * Whether 処理金額 = MIN(実費, 上限) applies to an expense type: the type's 「郵送費上限を適用する」 setting.
- * When the setting was never saved, only 郵便料金 (Postage) is limited.
+ * 種別に上限を出すか（種別の「郵送費上限を適用する」設定）。
+ * When the setting was never saved, only 郵送費 (Postage) is limited.
  * Keep in sync with isExpenseLimitApplied in client/src/utils/expenseRules.js.
  */
 export const isExpenseLimitApplied = async (expenseType) => {
@@ -71,13 +71,14 @@ export const isExpenseLimitApplied = async (expenseType) => {
 };
 
 /**
- * 処理金額 = MIN(実費, 上限) when the limit applies (EN spec 5); otherwise the actual cost.
+ * 上限は目安だけ。処理金額は常に入力した実費のまま（2026-12-11 社内で決定。英語版仕様 5 の MIN(実費, 上限) はやめた）。
+ * client/src/utils/expenseRules.js の applyExpenseLimit と同じ動きにすること。
  */
 export const applyExpenseLimit = (actualAmount, limitAmount, applies = true) => {
   const actual = toNumber(actualAmount ?? 0);
   const limit = toNumber(limitAmount ?? 0);
   if (!applies || limit <= 0) return { actual, limit: null, processing: actual, excess: 0 };
-  return { actual, limit, processing: Math.min(actual, limit), excess: Math.max(0, actual - limit) };
+  return { actual, limit, processing: actual, excess: Math.max(0, actual - limit) };
 };
 
 /**

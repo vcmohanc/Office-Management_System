@@ -50,7 +50,7 @@ export default function CasePartyFields({ caseItem, index, onChange, ctx, partne
             list={listId}
             value={parties.targetName}
             onChange={(e) => onChange(index, 'targetName', e.target.value)}
-            placeholder={parties.targetCategory === 'farm' ? '農家・派遣先の名前' : parties.targetCategory === 'staff' ? 'スタッフの名前' : '対象の名前'}
+            placeholder={parties.targetCategory === 'farm' ? 'クライアント（農家）の名前' : parties.targetCategory === 'staff' ? 'スタッフの名前' : '対象の名前'}
             className={inputClass}
           />
         </div>

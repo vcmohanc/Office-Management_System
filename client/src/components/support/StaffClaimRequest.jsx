@@ -449,7 +449,7 @@ export default function StaffClaimRequest() {
     paymentTypes: options.PaymentType
   };
 
-  // 実費・上限・処理金額 of a case: 処理金額 = MIN(実費, 上限) for types with the limit setting (EN spec 5)
+  // 案件の実費・上限・処理金額（上限は目安。処理金額は実費のまま）
   const amountsFor = (c) => applyExpenseLimit(c.expense金額, c.suggested金額, isExpenseLimitApplied(c.expenseType, options.ExpenseType));
 
   const totalExpense金額 = cases.reduce((sum, c) => sum + amountsFor(c).processing, 0);
@@ -809,13 +809,13 @@ export default function StaffClaimRequest() {
                 <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
                   <div className="flex items-center text-[#162D50] font-bold text-base sm:text-lg">
                     <Box className="w-4 h-4 sm:w-5 sm:h-5 mr-2 shrink-0" />
-                    <span>案件カテゴリ {cases.length > 1 && `#${index + 1}`}</span>
+                    <span>案件 {cases.length > 1 && `#${index + 1}`}</span>
                   </div>
                   {cases.length > 1 && (
                     <button 
                       onClick={() => removeCase(index)}
                       className="text-red-500 hover:text-red-700 text-xs sm:text-sm font-medium flex items-center transition-colors cursor-pointer">
-                      カテゴリを削除
+                      案件を削除
                     </button>
                   )}
                 </div>
@@ -823,13 +823,13 @@ export default function StaffClaimRequest() {
                 {/* ① 種別 */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">経費の種類 <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">費用種別 <span className="text-red-500">*</span></label>
                     <div className="relative">
                       <select 
                         value={caseItem.expenseType}
                         onChange={(e) => updateCase(index, 'expenseType', e.target.value)}
                         className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
-                        <option value="">種類を選択</option>
+                        <option value="">費用種別を選択</option>
                         {sortExpenseTypes(options.ExpenseType.filter(opt => opt.isActive !== false && !['Drugs'].includes(opt.value))).map((opt) => (
                           <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
                         ))}
@@ -848,13 +848,13 @@ export default function StaffClaimRequest() {
                   partners={partners}
                   advancerSelect={(
                     <div>
-                      <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者カテゴリ <span className="text-red-500">*</span></label>
+                      <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者区分 <span className="text-red-500">*</span></label>
                       <div className="relative">
                         <select 
                           value={normalizeOptionValue(options.AdvancerCategory, caseItem.advancerCategory, 'staff')}
                           onChange={(e) => updateCase(index, 'advancerCategory', e.target.value)}
                           className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
-                          <option value="">カテゴリを選択</option>
+                          <option value="">立替者区分を選択</option>
                           {options.AdvancerCategory.map((opt) => (
                             <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
                           ))}
@@ -868,13 +868,13 @@ export default function StaffClaimRequest() {
                 {/* ④ 負担先 */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">負担先 <span className="text-red-500">*</span></label>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">費用負担先 <span className="text-red-500">*</span></label>
                     <div className="relative">
                       <select 
                         value={normalizeOptionValue(options.BearingParty, caseItem.bearingParty, 'farm')}
                         onChange={(e) => updateCase(index, 'bearingParty', e.target.value)}
                         className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
-                        <option value="">負担先を選択</option>
+                        <option value="">費用負担先を選択</option>
                         {options.BearingParty.map((opt) => (
                           <option key={opt._id} value={opt.value}>{toJP(opt.label)}</option>
                         ))}
@@ -888,7 +888,7 @@ export default function StaffClaimRequest() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
                   <div>
                     <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-                      <label className="block text-sm font-bold text-gray-700">経費金額 (¥) {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).amountRequired && <span className="text-red-500">*</span>}</label>
+                      <label className="block text-sm font-bold text-gray-700">金額 (¥) {getExpenseTypeSettings(caseItem.expenseType, options.ExpenseType).amountRequired && <span className="text-red-500">*</span>}</label>
                       {caseItem.suggested金額 > 0 && (
                         <span className="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded font-medium border border-blue-200">
                           {isExpenseLimitApplied(caseItem.expenseType, options.ExpenseType) ? '上限' : '目安'}: ¥{Number(caseItem.suggested金額).toLocaleString()}
@@ -908,7 +908,7 @@ export default function StaffClaimRequest() {
                       if (amounts.excess > 0) {
                         return (
                           <p role="status" className="mt-2 text-xs text-amber-800 font-medium bg-amber-50 px-3 py-1.5 rounded border border-amber-200">
-                            上限 ¥{amounts.limit.toLocaleString()}。超えた ¥{amounts.excess.toLocaleString()} は対象外です。処理金額は ¥{amounts.processing.toLocaleString()} になります。
+                            上限 ¥{amounts.limit.toLocaleString()} を ¥{amounts.excess.toLocaleString()} 超えています。金額は入力した ¥{amounts.processing.toLocaleString()} のまま保存されます。
                           </p>
                         );
                       }
@@ -955,7 +955,7 @@ export default function StaffClaimRequest() {
                         <span className="text-gray-400">
                           {classifyParty(caseItem.advancerCategory) && classifyParty(caseItem.bearingParty)
                             ? 'この組み合わせの処理区分はありません'
-                            : '立替者と負担先を選ぶと自動で決まります'}
+                            : '立替者と費用負担先を選ぶと自動で決まります'}
                         </span>
                       )}
                     </div>
@@ -1173,7 +1173,7 @@ export default function StaffClaimRequest() {
                             partnerInfo.status === 'Pending' ? 'bg-yellow-100 text-yellow-700' :
                             partnerInfo.status === 'Expiring Soon' ? 'bg-orange-100 text-orange-700' :
                             'bg-gray-100 text-gray-600'
-                          }`}>{partnerInfo.status}</span>
+                          }`}>{({ Active: 'アクティブ', Pending: '保留中', 'Expiring Soon': '期限切れ間近', Terminated: '終了済み' })[partnerInfo.status] || partnerInfo.status}</span>
                         </div>
                       </div>
                       {partnerInfo.industry && <div className="flex items-center gap-2"><span className="text-xs text-gray-500 w-14 shrink-0">業種</span><span className="text-xs font-medium text-gray-700">{partnerInfo.industry}</span></div>}
@@ -1233,7 +1233,7 @@ export default function StaffClaimRequest() {
                 {cases.length > 1 && (
                   <div className="flex items-center text-[#162D50] font-bold text-base sm:text-lg mb-4">
                     <FileText className="w-4 h-4 mr-2 shrink-0" />
-                    <span>案件カテゴリ #{index + 1} の請求書/領収書・備考</span>
+                    <span>案件 #{index + 1} の請求書/領収書・備考</span>
                   </div>
                 )}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
@@ -1302,24 +1302,24 @@ export default function StaffClaimRequest() {
                   const c = cases[i];
                   const typeSettings = getExpenseTypeSettings(c.expenseType, options.ExpenseType);
                   if (!c.expenseType || c.expenseType === '種類を選択' || !c.advancerCategory || c.advancerCategory === 'カテゴリを選択' || !c.bearingParty || c.bearingParty === '負担先を選択' || (typeSettings.amountRequired && !(Number(c.expense金額) > 0)) || Number(c.expense金額) < 0) {
-                    toast.error(`案件カテゴリ #${i+1} の必要な項目をすべて入力してください。`);
+                    toast.error(`案件 #${i+1} の必要な項目をすべて入力してください。`);
                     return;
                   }
                   if (!determineProcessType(c.advancerCategory, c.bearingParty, options.PaymentType)) {
-                    toast.error(`案件カテゴリ #${i+1}：この立替者と負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
+                    toast.error(`案件 #${i+1}：この立替者と費用負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。`);
                     return;
                   }
                   if (!c.occurrenceDate) {
-                    toast.error(`案件カテゴリ #${i+1} の発生日を入力してください。`);
+                    toast.error(`案件 #${i+1} の発生日を入力してください。`);
                     return;
                   }
                   const missingField = findMissingRequiredField(typeSettings.additionalFields, c.additionalValues);
                   if (missingField) {
-                    toast.error(`案件カテゴリ #${i+1} の「${missingField}」を入力してください。`);
+                    toast.error(`案件 #${i+1} の「${missingField}」を入力してください。`);
                     return;
                   }
                   if (!c.receipts || c.receipts.length === 0) {
-                    toast.error(`案件カテゴリ #${i+1} の請求書または領収書をアップロードしてください。`);
+                    toast.error(`案件 #${i+1} の請求書または領収書をアップロードしてください。`);
                     return;
                   }
                 }
@@ -1469,7 +1469,7 @@ export default function StaffClaimRequest() {
                     <div key={i} className="bg-white border border-gray-200 rounded-lg p-3 sm:p-4">
                       <div className="space-y-2 text-xs sm:text-sm">
                         <div className="flex justify-between items-center">
-                          <span className="text-gray-500">種類 #{i+1}</span>
+                          <span className="text-gray-500">費用種別 #{i+1}</span>
                           <span className="font-bold text-[#162D50]">{c.expenseType}</span>
                         </div>
                         {(() => {
@@ -1541,7 +1541,7 @@ export default function StaffClaimRequest() {
                 <div className="space-y-3 sm:space-y-4 text-xs sm:text-sm">
                   <div className="flex justify-between items-center">
                     <span className="text-blue-200">支払い方向</span>
-                    <span className="font-medium">{direction === 'ADD' ? '給与上乗せ (Addition)' : direction === 'DEDUCT' ? '給与天引き (Deduction)' : '給与処理なし'}</span>
+                    <span className="font-medium">{direction === 'ADD' ? '給与上乗せ' : direction === 'DEDUCT' ? '給与天引き' : '給与処理なし'}</span>
                   </div>
                   <p className="text-blue-200 text-xs leading-relaxed">
                     回収方法・分割回数・回収開始月は、登録後に経理部で設定します。

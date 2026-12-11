@@ -53,7 +53,7 @@ export default function Login({ setToken }) {
       }
 
       if (!data || !data.token) {
-        throw new Error(`Server returned invalid response (HTTP ${res.status}).`);
+        throw new Error(`サーバーから不正な応答が返されました (HTTP ${res.status})`);
       }
 
       localStorage.setItem('token', data.token);
@@ -83,7 +83,7 @@ export default function Login({ setToken }) {
       <div className="max-w-md w-full space-y-6 sm:space-y-8 bg-white p-6 sm:p-10 rounded-xl shadow-lg">
         <div className="flex flex-col items-center">
           <div className="flex items-center justify-center overflow-hidden mb-2">
-            <img src="/logo.png" alt="OMS Logo" className="h-12 w-auto object-contain" />
+            <img src="/logo.png" alt="OMS ロゴ" className="h-12 w-auto object-contain" />
           </div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
             OMS

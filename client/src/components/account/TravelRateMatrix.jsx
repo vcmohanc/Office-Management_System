@@ -903,7 +903,7 @@ export default function TravelRateMatrix({ regions = [] }) {
             >
               <ArrowLeftRight className={`w-3.5 h-3.5 ${isSymmetric ? 'text-[#162D50]' : 'text-gray-400'}`} />
               <span className="font-bold text-gray-800">
-                双方向自動同期 (Symmetrical Pricing)
+                双方向自動同期
               </span>
               <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                 isSymmetric ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-600'
@@ -955,7 +955,7 @@ export default function TravelRateMatrix({ regions = [] }) {
             title={asymmetricPairs.length === 0 ? 'すべての料金は既に対称です' : `${asymmetricPairs.length}組の非対称料金を一括で統一します`}
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>双方向料金の一括統一 (Synchronize All)</span>
+            <span>双方向料金の一括統一</span>
             {asymmetricPairs.length > 0 && (
               <span className="bg-amber-800 text-white px-1.5 py-0.2 rounded-full text-[10px]">
                 {asymmetricPairs.length}
@@ -981,7 +981,7 @@ export default function TravelRateMatrix({ regions = [] }) {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-bold text-gray-900 group-hover:text-[#162D50] transition-colors">
-                  交通手段の有効・無効管理 (Bus & Flight Management)
+                  交通手段の有効・無効管理
                 </h3>
                 <span className="text-[10px] bg-blue-100 text-[#162D50] font-bold px-2 py-0.5 rounded-full">
                   アコーディオン設定
@@ -1048,7 +1048,7 @@ export default function TravelRateMatrix({ regions = [] }) {
             {/* Section 1: Master Toggles (全体マスター一括制御) */}
             <div className="pb-4 border-b border-gray-200/80">
               <div className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                <span>全体マスター一括制御 (System-wide Master Toggles)</span>
+                <span>全体マスター一括制御</span>
                 <span className="text-[10px] text-gray-400 font-normal">※OFFに設定すると全地域で該当の交通手段が即座に停止されます</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1066,11 +1066,11 @@ export default function TravelRateMatrix({ regions = [] }) {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-gray-900">バス利用 (Bus)</span>
+                        <span className="text-sm font-bold text-gray-900">バス利用</span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           transportSettings.master.bus ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'
                         }`}>
-                          {transportSettings.master.bus ? '全体有効 (Active)' : '全体無効 (Disabled)'}
+                          {transportSettings.master.bus ? '全体有効' : '全体無効'}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
@@ -1110,11 +1110,11 @@ export default function TravelRateMatrix({ regions = [] }) {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-gray-900">フライト利用 (Flight)</span>
+                        <span className="text-sm font-bold text-gray-900">フライト利用</span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           transportSettings.master.flight ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-700'
                         }`}>
-                          {transportSettings.master.flight ? '全体有効 (Active)' : '全体無効 (Disabled)'}
+                          {transportSettings.master.flight ? '全体有効' : '全体無効'}
                         </span>
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
@@ -1146,7 +1146,7 @@ export default function TravelRateMatrix({ regions = [] }) {
             <div className="pt-1">
               <div className="flex items-center justify-between mb-2.5">
                 <div className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <span>地域別個別制御 (Per-Region Controls)</span>
+                  <span>地域別個別制御</span>
                   <span className="text-[10px] text-gray-400 font-normal">※地域単位でバスまたはフライトの利用可否を個別に設定できます</span>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs">
@@ -1434,31 +1434,31 @@ export default function TravelRateMatrix({ regions = [] }) {
                   {[
                     {
                       id: 'higher',
-                      title: '高額優先 (Higher Rate) 【推奨】',
+                      title: '高額優先 【推奨】',
                       desc: '高い方の料金を採用します（不足や収益損失を防止）',
                       example: '¥530 vs ¥4,530 → ¥4,530'
                     },
                     {
                       id: 'lower',
-                      title: '低額優先 (Lower Rate)',
+                      title: '低額優先',
                       desc: '低い方の料金を採用します（顧客・従業員向けコスト抑制）',
                       example: '¥530 vs ¥4,530 → ¥530'
                     },
                     {
                       id: 'origin',
-                      title: '出発地(行)優先 (Origin / Row Rate)',
+                      title: '出発地(行)優先',
                       desc: '行側（出発地）の登録料金を採用します',
                       example: '行の値に統一'
                     },
                     {
                       id: 'destination',
-                      title: '到着地(列)優先 (Destination / Column Rate)',
+                      title: '到着地(列)優先',
                       desc: '列側（到着地）の登録料金を採用します',
                       example: '列の値に統一'
                     },
                     {
                       id: 'average',
-                      title: '平均値 (Average Rate)',
+                      title: '平均値',
                       desc: '両方向の平均料金を採用します',
                       example: '(¥530 + ¥4,530) / 2 = ¥2,530'
                     }

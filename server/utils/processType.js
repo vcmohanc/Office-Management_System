@@ -62,4 +62,4 @@ export async function resolveProcessType(advancer, bearer) {
 }
 
 export const PROCESS_TYPE_ERROR_MESSAGE =
-  'この立替者と負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。';
+  'この立替者と費用負担先の組み合わせでは処理区分を判定できません。組み合わせを見直すか、経費設定の「処理区分」に登録してください。';

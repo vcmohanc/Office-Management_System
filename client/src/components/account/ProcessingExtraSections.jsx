@@ -197,7 +197,7 @@ export function FarmInvoiceSection({ item, onSaved }) {
       {!item.farmInvoice?.deductionReason && !item.farmInvoice?.invoiceText && (
         <p className="text-xs text-gray-500">案件の内容から初期値を入れています。確認して保存してください。</p>
       )}
-      <label className="block text-xs text-gray-600">対象派遣先・農家
+      <label className="block text-xs text-gray-600">対象クライアント（農家）
         <input type="text" list={`partners-${item._id}`} value={form.partnerName} onChange={e => pickPartner(e.target.value)} className={inputClass} />
         <datalist id={`partners-${item._id}`}>
           {partners.map(p => <option key={p._id} value={p.partner_name} />)}
@@ -216,7 +216,7 @@ export function FarmInvoiceSection({ item, onSaved }) {
       </label>
       {isDeduction && (
         <label className="block text-xs text-gray-600">控除理由（必須）
-          <input type="text" value={form.deductionReason} onChange={e => set('deductionReason', e.target.value)} placeholder="例：農家が立て替えた病院代" className={inputClass} />
+          <input type="text" value={form.deductionReason} onChange={e => set('deductionReason', e.target.value)} placeholder="例：クライアント（農家）が立て替えた病院代" className={inputClass} />
         </label>
       )}
       <label className="block text-xs text-gray-600">請求書への表示内容

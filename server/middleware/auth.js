@@ -8,19 +8,19 @@ if (!process.env.JWT_SECRET) {
 export const verifyToken = async (req, res, next) => {
   const token = req.header('Authorization');
 
-  if (!token) return res.status(401).json({ error: 'Access denied' });
+  if (!token) return res.status(401).json({ error: 'ログインが必要です' });
 
   try {
     const verified = jwt.verify(token.replace('Bearer ', ''), process.env.JWT_SECRET);
     const user = await User.findById(verified.id).select('tokenVersion duties').lean();
     if (!user || (user.tokenVersion ?? 0) !== (verified.tokenVersion ?? 0)) {
-      return res.status(401).json({ error: 'Token has been revoked' });
+      return res.status(401).json({ error: 'セッションが無効になりました。再度ログインしてください' });
     }
     // 担当（内容確認・給与処理）は DB の今の値を使う。管理者が変えたら次の操作から効く
     req.user = { ...verified, duties: user.duties || {} };
     next();
   } catch (error) {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    res.status(401).json({ error: 'ログインの有効期限が切れました。再度ログインしてください' });
   }
 };
 
@@ -31,7 +31,7 @@ export const verifyToken = async (req, res, next) => {
  */
 export const requireRole = (...allowedRoles) => (req, res, next) => {
   if (!req.user || !allowedRoles.includes(req.user.role)) {
-    return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+    return res.status(403).json({ error: 'この操作の権限がありません' });
   }
   next();
 };
@@ -45,17 +45,17 @@ export const verifyFileToken = async (req, res, next) => {
   let token = (req.header('Authorization') || '').replace('Bearer ', '').trim();
   if (!token && req.query.token) token = String(req.query.token).trim();
 
-  if (!token) return res.status(401).json({ error: 'Access denied' });
+  if (!token) return res.status(401).json({ error: 'ログインが必要です' });
 
   try {
     const verified = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(verified.id).select('tokenVersion').lean();
     if (!user || (user.tokenVersion ?? 0) !== (verified.tokenVersion ?? 0)) {
-      return res.status(401).json({ error: 'Token has been revoked' });
+      return res.status(401).json({ error: 'セッションが無効になりました。再度ログインしてください' });
     }
     req.user = verified;
     next();
   } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    res.status(401).json({ error: 'ログインの有効期限が切れました。再度ログインしてください' });
   }
 };

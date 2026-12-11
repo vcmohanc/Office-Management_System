@@ -219,7 +219,7 @@ export default function ResignationModal({ isOpen, onClose, onSave, employees })
                         <p className="font-bold text-[#162D50]">{emp.romajiName}</p>
                         <p className="text-xs text-gray-500">#{emp._id?.slice(-6).toUpperCase()}</p>
                       </div>
-                      <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-600">{emp.staffType || 'N/A'}</span>
+                      <span className="text-xs bg-gray-100 px-2 py-1 rounded text-gray-600">{emp.staffType || '—'}</span>
                     </div>
                   ))}
                 </div>
@@ -229,11 +229,11 @@ export default function ResignationModal({ isOpen, onClose, onSave, employees })
                 <div className="bg-blue-50 border border-blue-100 rounded-lg p-5 flex justify-between items-start">
                   <div>
                     <h3 className="font-bold text-lg text-[#162D50] mb-1">{selectedStaff.romajiName}</h3>
-                    <p className="text-sm text-gray-600 mb-3">ID: #{selectedStaff._id?.slice(-6).toUpperCase()} | {selectedStaff.staffType || 'N/A'}</p>
+                    <p className="text-sm text-gray-600 mb-3">ID: #{selectedStaff._id?.slice(-6).toUpperCase()} | {selectedStaff.staffType || '—'}</p>
                     <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm text-gray-700">
-                      <p><span className="text-gray-500">部署:</span> {Array.isArray(selectedStaff.department) ? selectedStaff.department.join(', ') : selectedStaff.department || 'N/A'}</p>
-                      <p><span className="text-gray-500">入社日:</span> {selectedStaff.joinDate ? new Date(selectedStaff.joinDate).toLocaleDateString() : 'N/A'}</p>
-                      <p><span className="text-gray-500">在留資格/期限:</span> {selectedStaff.visaStatus || 'N/A'} / {selectedStaff.visaEndDate ? new Date(selectedStaff.visaEndDate).toLocaleDateString() : 'N/A'}</p>
+                      <p><span className="text-gray-500">部署:</span> {Array.isArray(selectedStaff.department) ? selectedStaff.department.join(', ') : selectedStaff.department || '—'}</p>
+                      <p><span className="text-gray-500">入社日:</span> {selectedStaff.joinDate ? new Date(selectedStaff.joinDate).toLocaleDateString() : '—'}</p>
+                      <p><span className="text-gray-500">在留資格/期限:</span> {selectedStaff.visaStatus || '—'} / {selectedStaff.visaEndDate ? new Date(selectedStaff.visaEndDate).toLocaleDateString() : '—'}</p>
                       <p><span className="text-gray-500">有給残日数:</span> {selectedStaff.paidLeaveBalance || 0}日</p>
                     </div>
                   </div>

@@ -67,7 +67,7 @@ export default function StaffList({ setActiveTab }) {
   const getPrimaryAction = (employee) => {
     if (employee.onboardingStatus === 'Active' || employee.onboardingStatus === 'Completed') {
       return { 
-        label: 'View', 
+        label: '表示', 
         type: 'default', 
         className: 'bg-transparent text-[#162D50] font-bold hover:bg-blue-50',
         onClick: () => setSelectedStaffToView(employee) 
@@ -77,7 +77,7 @@ export default function StaffList({ setActiveTab }) {
     const pendingItems = getPendingItems(employee);
     if (pendingItems.length > 0 && pendingItems.some(i => i === 'Missing Documents' || i.includes('Verification'))) {
       return { 
-        label: 'アクション Required', 
+        label: '要対応', 
         type: 'urgent', 
         className: 'bg-[#E30A17] text-white hover:bg-red-700 relative group',
         onClick: () => setActionModalStaff(employee),
@@ -90,7 +90,7 @@ export default function StaffList({ setActiveTab }) {
       const daysUntilExpiry = (new Date(employee.visaEndDate) - new Date()) / (1000 * 60 * 60 * 24);
       if (daysUntilExpiry > 0 && daysUntilExpiry <= 90) {
         return { 
-          label: 'Renew', 
+          label: '更新', 
           type: 'warning', 
           className: 'bg-[#162D50] text-white hover:bg-[#0f1f3a]',
           onClick: () => { setSelectedStaffToEdit(employee); setEditModalTab('Visa'); } 
@@ -99,7 +99,7 @@ export default function StaffList({ setActiveTab }) {
     }
 
     return { 
-      label: 'View', 
+      label: '表示', 
       type: 'default', 
       className: 'bg-transparent text-[#162D50] font-bold hover:bg-blue-50',
       onClick: () => setSelectedStaffToView(employee) 
@@ -222,7 +222,7 @@ export default function StaffList({ setActiveTab }) {
           <table className="w-full text-left border-collapse min-w-max">
             <thead>
               <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                <th className="py-4 px-6 w-16">S.N.</th>
+                <th className="py-4 px-6 w-16">番号</th>
                 <th className="py-4 px-6">スタッフID</th>
                 <th className="py-4 px-6">氏名</th>
                 <th className="py-4 px-6">部署</th>
@@ -248,7 +248,7 @@ export default function StaffList({ setActiveTab }) {
                     <td className="py-4 px-6 font-bold text-gray-900">{employee.romajiName || employee.katakanaName}</td>
                     <td className="py-4 px-6 text-gray-600">{Array.isArray(employee.department) ? employee.department.join(', ') : employee.department}</td>
                     <td className="py-4 px-6 text-gray-600">
-                      {employee.joinDate ? new Date(employee.joinDate).toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A'}
+                      {employee.joinDate ? new Date(employee.joinDate).toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
                     </td>
                     <td className="py-4 px-6">
                       <span className={`px-3 py-1 rounded-full text-xs font-bold ${
@@ -303,13 +303,13 @@ export default function StaffList({ setActiveTab }) {
                                 onClick={() => { setSelectedStaffToView(employee); setActiveDropdown(null); }}
                                 className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center"
                               >
-                                <Eye className="w-4 h-4 mr-2" /> View Details
+                                <Eye className="w-4 h-4 mr-2" /> 詳細を見る
                               </button>
                               <button 
                                 onClick={() => { setSelectedStaffToEdit(employee); setEditModalTab('Basic'); setActiveDropdown(null); }}
                                 className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 flex items-center"
                               >
-                                <Edit2 className="w-4 h-4 mr-2" /> Edit Profile
+                                <Edit2 className="w-4 h-4 mr-2" /> プロフィール編集
                               </button>
                             </div>
                           )}

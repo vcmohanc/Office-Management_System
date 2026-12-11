@@ -45,7 +45,7 @@ const apiLimiter = rateLimit({
   limit: 1000,              // 1000 requests per 15 mins per IP
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'Too many requests. Please try again later.' }
+  message: { error: 'リクエストが多すぎます。しばらくしてから再度お試しください。' }
 });
 
 // Add Comprehensive Security Headers (CSP, Frameguard, Referrer-Policy)
@@ -167,7 +167,7 @@ app.get('/api/uploads/:filename', verifyFileToken, (req, res) => {
   const filePath = path.join(__dirname, 'uploads', safeFile);
 
   if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ error: 'File not found' });
+    return res.status(404).json({ error: 'ファイルが見つかりません' });
   }
 
   // Prevent token leakage via Referer and sandbox file rendering (SEC-HIGH-02, SEC-HIGH-03)

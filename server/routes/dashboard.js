@@ -65,7 +65,7 @@ router.get('/', verifyToken, requireRole('admin', 'hr'), async (req, res) => {
     res.json({ stats, employees });
   } catch (error) {
     console.error('Error fetching dashboard home data:', error);
-    res.status(500).json({ error: 'Server error fetching dashboard data' });
+    res.status(500).json({ error: 'ダッシュボードのデータを取得できませんでした' });
   }
 });
 
@@ -101,9 +101,9 @@ router.get('/account', verifyToken, requireRole('admin', 'account'), async (req,
 
     // Map expense type → pattern id (mirrors client-side EXPENSE_TYPE_TO_PATTERN_ID)
     const EXPENSE_TO_PTN = {
-      'Postage': 'PTN-1', '郵便料金': 'PTN-1',
-      'Transportation / Airfare': 'PTN-1', '交通費 / 航空運賃': 'PTN-1',
-      'Visa application fee': 'PTN-2', 'ビザ申請料': 'PTN-2',
+      'Postage': 'PTN-1', '郵便料金': 'PTN-1', '郵送費': 'PTN-1',
+      'Transportation / Airfare': 'PTN-1', '交通費 / 航空運賃': 'PTN-1', '交通費・フライト代': 'PTN-1',
+      'Visa application fee': 'PTN-2', 'ビザ申請料': 'PTN-2', 'ビザ申請代': 'PTN-2',
       'Accommodation costs': 'PTN-2', '宿泊費': 'PTN-2',
       'Language course fees': 'PTN-2', '語学講習費': 'PTN-2',
       'Waiting dormitory fees': 'PTN-2', 'Waiting Dormitory Fee': 'PTN-2', '待機寮費': 'PTN-2',
@@ -230,7 +230,7 @@ router.get('/account', verifyToken, requireRole('admin', 'account'), async (req,
     });
   } catch (error) {
     console.error('Error fetching account dashboard data:', error);
-    res.status(500).json({ error: 'Server error fetching account dashboard data' });
+    res.status(500).json({ error: 'ダッシュボードのデータを取得できませんでした' });
   }
 });
 
@@ -293,7 +293,7 @@ router.get('/account/recovery-breakdown', verifyToken, requireRole('admin', 'acc
     res.json({ rows, total, month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` });
   } catch (error) {
     console.error('Error fetching recovery breakdown:', error);
-    res.status(500).json({ error: 'Server error fetching recovery breakdown' });
+    res.status(500).json({ error: '回収の内訳を取得できませんでした' });
   }
 });
 
@@ -306,14 +306,14 @@ router.delete('/account/recovery-breakdown/:source/:id', verifyToken, requireRol
       if (!doc) return res.status(404).json({ error: '支払い記録が見つかりません' });
     } else if (source === 'settlement') {
       const doc = await Settlement.findByIdAndDelete(id);
-      if (!doc) return res.status(404).json({ error: '決済記録が見つかりません' });
+      if (!doc) return res.status(404).json({ error: '精算記録が見つかりません' });
     } else {
       return res.status(400).json({ error: '無効なソース種別です' });
     }
     res.json({ success: true });
   } catch (error) {
     console.error('Error deleting recovery record:', error);
-    res.status(500).json({ error: 'Server error deleting recovery record' });
+    res.status(500).json({ error: '回収記録を削除できませんでした' });
   }
 });
 
@@ -373,7 +373,7 @@ router.get('/support', verifyToken, requireRole('admin', 'support'), async (req,
         const isExpired = c.expected_settlement_date && new Date(c.expected_settlement_date) < now;
         return {
           id: c._id,
-          title: `${c.expense_type || 'クレーム'} — ${c.claim_id || ''}`.trim(),
+          title: `${c.expense_type || '案件'} — ${c.claim_id || ''}`.trim(),
           person: c.full_name || '不明',
           deadline,
           isExpired
@@ -412,7 +412,7 @@ router.get('/support', verifyToken, requireRole('admin', 'support'), async (req,
     });
   } catch (error) {
     console.error('Error fetching support dashboard data:', error);
-    res.status(500).json({ error: 'Server error fetching support dashboard data' });
+    res.status(500).json({ error: 'ダッシュボードのデータを取得できませんでした' });
   }
 });
 

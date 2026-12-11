@@ -59,7 +59,7 @@ export default function SearchableRegionSelect({
           label: val,
           value: val,
           type: 'region',
-          sub: '地域マスタ (DB)'
+          sub: '地域マスタ'
         });
       }
     });
@@ -247,7 +247,7 @@ export default function SearchableRegionSelect({
               {filteredOptions.regions.length > 0 && (
                 <div className="py-1">
                   <div className="px-3 py-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider bg-gray-50/80 flex items-center justify-between">
-                    <span>地域マスタ (Database)</span>
+                    <span>地域マスタ</span>
                     <span className="text-[10px] text-gray-400">{filteredOptions.regions.length}件</span>
                   </div>
                   {filteredOptions.regions.map((opt) => {
@@ -278,7 +278,7 @@ export default function SearchableRegionSelect({
               {filteredOptions.prefectures.length > 0 && (
                 <div className="py-1">
                   <div className="px-3 py-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider bg-gray-50/80 flex items-center justify-between">
-                    <span>都道府県マスタ (47 Prefectures)</span>
+                    <span>都道府県マスタ</span>
                     <span className="text-[10px] text-gray-400">{filteredOptions.prefectures.length}件</span>
                   </div>
                   {filteredOptions.prefectures.map((opt) => {

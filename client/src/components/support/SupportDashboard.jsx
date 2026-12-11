@@ -15,6 +15,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { toJP } from '../../utils/expenseRules.js';
+import { getStatusLabel } from '../../utils/recordStatus.js';
 
 function getWeekRange() {
   const now = new Date();
@@ -92,7 +94,7 @@ export default function SupportDashboard({ setActiveTab }) {
             </p>
             <h2 className="text-2xl font-bold text-white leading-tight">サポート部門</h2>
             <p className="text-blue-200 text-sm mt-1">
-              スタッフの請求・クレーム処理状況を管理します。
+              スタッフの案件の処理状況を管理します。
             </p>
           </div>
 
@@ -120,7 +122,7 @@ export default function SupportDashboard({ setActiveTab }) {
         {/* Card 1 — Active Claims */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-gray-500">アクティブな請求</span>
+            <span className="text-xs font-medium text-gray-500">進行中の案件</span>
             <div className="w-8 h-8 rounded-lg bg-[#162D50]/10 flex items-center justify-center">
               <FileText className="w-4 h-4 text-[#162D50]" />
             </div>
@@ -134,7 +136,7 @@ export default function SupportDashboard({ setActiveTab }) {
         {/* Card 2 — Pending Action */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-gray-500">要対応クレーム</span>
+            <span className="text-xs font-medium text-gray-500">要対応の案件</span>
             <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center">
               <AlertTriangle className="w-4 h-4 text-orange-500" />
             </div>
@@ -166,7 +168,7 @@ export default function SupportDashboard({ setActiveTab }) {
         {/* Card 4 — Completion Rate */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-gray-500">クレーム完了率</span>
+            <span className="text-xs font-medium text-gray-500">案件の完了率</span>
             <div className="w-8 h-8 rounded-lg bg-green-50 flex items-center justify-center">
               <CheckCircle className="w-4 h-4 text-green-600" />
             </div>
@@ -260,10 +262,10 @@ export default function SupportDashboard({ setActiveTab }) {
                           <span className="text-sm font-medium text-gray-800">{activity.staff}</span>
                         </div>
                       </td>
-                      <td className="px-5 py-3 whitespace-nowrap text-sm text-gray-500">{activity.type}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-sm text-gray-500">{toJP(activity.type)}</td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${activity.statusColor}`}>
-                          {activity.status}
+                          {getStatusLabel(activity.status)}
                         </span>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap text-sm text-gray-400">{activity.date}</td>
@@ -279,11 +281,11 @@ export default function SupportDashboard({ setActiveTab }) {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col">
           {/* Panel header */}
           <div className="px-5 py-4 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
-            <span className="font-semibold text-[#162D50] text-sm">クレーム状況</span>
+            <span className="font-semibold text-[#162D50] text-sm">案件の状況</span>
             <button
               className="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-[#162D50] hover:bg-gray-200 transition-colors"
               onClick={() => goTo('Staff Claim Request')}
-              title="新規クレーム"
+              title="新規申請"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -296,7 +298,7 @@ export default function SupportDashboard({ setActiveTab }) {
                 <div className="text-2xl font-bold text-[#162D50]">
                   {loading ? <span className="text-gray-300">…</span> : td.pending}
                 </div>
-                <div className="text-xs font-semibold text-gray-400 tracking-wider mt-0.5">保留中</div>
+                <div className="text-xs font-semibold text-gray-400 tracking-wider mt-0.5">進行中</div>
               </div>
               <div className="flex-1 text-center pl-4">
                 <div className="text-2xl font-bold text-green-600">
@@ -336,7 +338,7 @@ export default function SupportDashboard({ setActiveTab }) {
                 ))
               ) : td.tasks.length === 0 ? (
                 <div className="text-sm text-gray-400 text-center py-6">
-                  進行中のクレームはありません
+                  進行中の案件はありません
                 </div>
               ) : (
                 td.tasks.map((task) => (
@@ -374,7 +376,7 @@ export default function SupportDashboard({ setActiveTab }) {
               className="text-sm font-semibold text-[#162D50] hover:text-blue-700 flex items-center gap-1 mx-auto transition-colors"
               onClick={() => goTo('Claim List')}
             >
-              すべてのクレームを管理
+              すべての案件を管理
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -389,14 +391,14 @@ export default function SupportDashboard({ setActiveTab }) {
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#162D50] text-[#162D50] text-sm font-semibold hover:bg-[#162D50]/5 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          新規クレーム申請
+          新規申請
         </button>
         <button
           onClick={() => goTo('Claim List')}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-300 text-gray-600 text-sm font-semibold hover:bg-gray-50 transition-colors"
         >
           <FileText className="w-4 h-4" />
-          クレーム一覧
+          案件一覧
         </button>
       </div>
 

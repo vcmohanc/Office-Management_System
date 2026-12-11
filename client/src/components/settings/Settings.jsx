@@ -14,12 +14,12 @@ export default function Settings({ user }) {
     e.preventDefault();
     
     if (newPassword !== confirmPassword) {
-      setステータス({ type: 'error', message: 'New passwords do not match.' });
+      setステータス({ type: 'error', message: '新しいパスワードが一致しません。' });
       return;
     }
 
     if (newPassword.length < 6) {
-      setステータス({ type: 'error', message: 'Password must be at least 6 characters long.' });
+      setステータス({ type: 'error', message: 'パスワードは6文字以上で入力してください。' });
       return;
     }
 
@@ -35,15 +35,15 @@ export default function Settings({ user }) {
       const data = await response.json();
 
       if (response.ok) {
-        setステータス({ type: 'success', message: 'Password updated successfully!' });
+        setステータス({ type: 'success', message: 'パスワードを更新しました。' });
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
       } else {
-        setステータス({ type: 'error', message: data.error || 'Failed to update password.' });
+        setステータス({ type: 'error', message: data.error || 'パスワードを更新できませんでした。' });
       }
     } catch (err) {
-      setステータス({ type: 'error', message: 'Network error occurred. Please try again.' });
+      setステータス({ type: 'error', message: 'ネットワークエラーが発生しました。もう一度お試しください。' });
     } finally {
       setIsLoading(false);
     }
@@ -67,8 +67,8 @@ export default function Settings({ user }) {
                 {user?.username ? user.username.substring(0, 2) : 'US'}
               </div>
               <div>
-                <h3 className="text-xl font-bold text-gray-800 capitalize">{user?.username || 'User'}</h3>
-                <p className="text-gray-500 capitalize">{user?.role === 'admin' ? 'システム管理者' : `${user?.role} Department`}</p>
+                <h3 className="text-xl font-bold text-gray-800 capitalize">{user?.username || 'ユーザー'}</h3>
+                <p className="text-gray-500 capitalize">{user?.role === 'admin' ? 'システム管理者' : `${user?.role} 部門`}</p>
               </div>
             </div>
 
@@ -92,7 +92,7 @@ export default function Settings({ user }) {
               />
             </div>
             <p className="text-xs text-gray-500 mt-2 italic">
-              Profile details are currently managed by the system administrator.
+              プロフィール情報はシステム管理者が管理しています。
             </p>
           </div>
         </div>
@@ -152,7 +152,7 @@ export default function Settings({ user }) {
                   className="w-full flex justify-center items-center px-4 py-2 bg-[#162D50] text-white rounded-md hover:bg-[#203a63] transition-colors disabled:opacity-50"
                 >
                   <Save className="w-4 h-4 mr-2" />
-                  {isLoading ? 'Updating...' : 'Update Password'}
+                  {isLoading ? '更新中...' : 'パスワードを更新'}
                 </button>
               </div>
             </form>

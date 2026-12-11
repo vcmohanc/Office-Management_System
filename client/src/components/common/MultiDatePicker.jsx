@@ -7,7 +7,7 @@ export default function MultiDatePicker({ selectedDates = [], onChange }) {
   const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
   const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
 
-  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monthNames = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 
   const prevMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
   const nextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
@@ -49,7 +49,7 @@ export default function MultiDatePicker({ selectedDates = [], onChange }) {
         </button>
         <div className="font-bold text-[#162D50] flex items-center gap-2">
           <CalendarIcon className="w-4 h-4" />
-          {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+          {currentDate.getFullYear()}年{monthNames[currentDate.getMonth()]}
         </div>
         <button type="button" onClick={nextMonth} className="p-1 hover:bg-gray-200 rounded-full text-gray-600 transition-colors">
           <ChevronRight className="w-5 h-5" />
@@ -60,7 +60,7 @@ export default function MultiDatePicker({ selectedDates = [], onChange }) {
       <div className="p-4">
         {/* Days of week */}
         <div className="grid grid-cols-7 gap-1 mb-2 text-center text-xs font-bold text-gray-500 uppercase">
-          <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+          <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
         </div>
         
         <div className="grid grid-cols-7 gap-1 text-center text-sm">
@@ -99,7 +99,7 @@ export default function MultiDatePicker({ selectedDates = [], onChange }) {
       {/* Footer / Selected Dates summary */}
       {selectedDates.length > 0 && (
         <div className="bg-gray-50 p-3 border-t border-gray-200 text-xs text-gray-600">
-          <span className="font-semibold text-[#162D50]">{selectedDates.length}</span> days selected
+          <span className="font-semibold text-[#162D50]">{selectedDates.length}</span> 日選択中
         </div>
       )}
     </div>

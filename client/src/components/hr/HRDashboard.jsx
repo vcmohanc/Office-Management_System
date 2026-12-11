@@ -34,6 +34,15 @@ const STATUS_OPTIONS = [
   { value: '拒否',                label: '拒否',          dotClass: 'bg-red-400'   },
 ];
 
+// B2Bパートナー状況の表示用ラベル（値はそのまま）
+const B2B_STATUS_LABEL = {
+  'Active':        '稼働中',
+  'Pending':       '保留中',
+  'Expiring Soon': '期限間近',
+  'Terminated':    '終了',
+};
+const b2bStatusLabel = (s) => B2B_STATUS_LABEL[s] || s;
+
 const B2B_STATUS_PILL = {
   'Active':       'bg-green-100 text-green-700',
   'Pending':      'bg-yellow-100 text-yellow-700',
@@ -236,7 +245,7 @@ export default function HRDashboard({ setParentActiveTab }) {
   };
 
   const handleExportCSV = () => {
-    const headers = ['S.N.', 'スタッフID', '氏名', '部署', '配属先', 'ビザ状況', 'ビザ期限', '入社日', 'ステータス'];
+    const headers = ['番号', 'スタッフID', '氏名', '部署', '配属先', 'ビザ状況', 'ビザ期限', '入社日', 'ステータス'];
     const rows = filteredEmployees.map((emp, i) => [
       i + 1,
       emp.staffId ? emp.staffId.replace(/[#-]/g, '') : `STF${emp._id?.slice(-6).toUpperCase()}`,
@@ -246,20 +255,20 @@ export default function HRDashboard({ setParentActiveTab }) {
       emp.visaStatus || '',
       emp.visaEndDate ? new Date(emp.visaEndDate).toLocaleDateString() : '',
       emp.joinDate ? new Date(emp.joinDate).toLocaleDateString() : '',
-      getEmpStatus(emp),
+      STATUS_CONFIG[getEmpStatus(emp)]?.label || getEmpStatus(emp),
     ]);
     const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `staff_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `スタッフ一覧_${new Date().toISOString().split('T')[0]}.csv`;
     a.click();
   };
 
   const handlePrint = () => {
     const pw = window.open('', '_blank');
-    const esc = s => s == null ? 'N/A' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    pw.document.write(`<html><head><title>Staff Directory Report</title><style>
+    const esc = s => s == null ? '—' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    pw.document.write(`<html><head><title>スタッフ名簿レポート</title><style>
       body{font-family:'Times New Roman',serif;color:#000;margin:40px;line-height:1.5;}
       .header-wrapper{display:flex;align-items:center;justify-content:center;position:relative;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:30px;}
       .header-logo{position:absolute;left:0;top:0;height:50px;}
@@ -271,15 +280,15 @@ export default function HRDashboard({ setParentActiveTab }) {
       .footer{text-align:center;margin-top:40px;font-size:12px;font-style:italic;}
     </style></head><body>
       <div class="header-wrapper">
-        <img src="${window.location.origin}/vegeicon.png" class="header-logo" alt="Logo"/>
-        <h1>Staff Directory Report</h1>
+        <img src="${window.location.origin}/vegeicon.png" class="header-logo" alt="ロゴ"/>
+        <h1>スタッフ名簿レポート</h1>
       </div>
       <div class="meta">
-        <span>Category: <strong>${activeTab}</strong></span>
-        <span>Generated: <strong>${new Date().toLocaleDateString()}</strong></span>
+        <span>区分: <strong>${{ 'All Staff': '全スタッフ', 'Haken Staff': '派遣スタッフ', 'Office Staff': '内勤スタッフ' }[activeTab] || activeTab}</strong></span>
+        <span>出力日: <strong>${new Date().toLocaleDateString()}</strong></span>
       </div>
       <table><thead><tr>
-        <th>S.N.</th><th>ID</th><th>氏名</th><th>部署</th><th>配属先</th><th>ビザ</th><th>入社日</th><th>ステータス</th>
+        <th>番号</th><th>ID</th><th>氏名</th><th>部署</th><th>配属先</th><th>ビザ</th><th>入社日</th><th>ステータス</th>
       </tr></thead><tbody>
         ${filteredEmployees.map((emp, i) => `<tr>
           <td>${i+1}</td>
@@ -288,11 +297,11 @@ export default function HRDashboard({ setParentActiveTab }) {
           <td>${esc(Array.isArray(emp.department) ? emp.department.join(', ') : emp.department)}</td>
           <td>${esc((emp.assignedWorkPlace||[]).filter(Boolean).join(', '))}</td>
           <td>${esc(emp.visaStatus)}</td>
-          <td>${emp.joinDate ? esc(new Date(emp.joinDate).toLocaleDateString()) : 'N/A'}</td>
-          <td>${esc(getEmpStatus(emp))}</td>
+          <td>${emp.joinDate ? esc(new Date(emp.joinDate).toLocaleDateString()) : '—'}</td>
+          <td>${esc(STATUS_CONFIG[getEmpStatus(emp)]?.label || getEmpStatus(emp))}</td>
         </tr>`).join('')}
       </tbody></table>
-      <div class="footer">- End of Report -</div>
+      <div class="footer">- 以上 -</div>
     </body></html>`);
     pw.document.close();
     setTimeout(() => { pw.print(); pw.close(); }, 250);
@@ -322,7 +331,7 @@ export default function HRDashboard({ setParentActiveTab }) {
             <button 
               onClick={() => setParentActiveTab && setParentActiveTab('Support User Management')}
               className="w-full sm:w-auto flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold transition-all shadow-md hover:shadow-lg transform active:scale-95 cursor-pointer"
-              title="サポート部門ユーザーの確認・登録・編集・削除 (CRUD)"
+              title="サポート部門ユーザーの確認・登録・編集・削除"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               <span>サポート部門ユーザー管理</span>
@@ -445,7 +454,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                   className="flex items-center gap-1.5 bg-white border border-red-200 hover:border-red-400 text-red-700 text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full transition-colors cursor-pointer"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-                  <span className="truncate max-w-[120px] sm:max-w-none">{emp.romajiName || emp.katakanaName || 'N/A'}</span>
+                  <span className="truncate max-w-[120px] sm:max-w-none">{emp.romajiName || emp.katakanaName || '—'}</span>
                   <span className="text-red-400 font-normal">
                     {emp.visaEndDate ? `（${Math.abs(Math.ceil((new Date(emp.visaEndDate) - Date.now()) / 86400000))}日超過）` : ''}
                   </span>
@@ -521,7 +530,7 @@ export default function HRDashboard({ setParentActiveTab }) {
               <div className="flex items-center justify-between w-full mb-1 gap-1">
                 <span className="text-xs font-semibold text-gray-700 truncate max-w-[90px] sm:max-w-[100px]">{pc.partner_name}</span>
                 <span className={`text-[10px] sm:text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${B2B_STATUS_PILL[pc.status] || 'bg-gray-100 text-gray-500'}`}>
-                  {pc.status === 'Active' ? '稼働中' : pc.status === 'Expiring Soon' ? '期限間近' : pc.status === 'Pending' ? '保留中' : pc.status}
+                  {b2bStatusLabel(pc.status)}
                 </span>
               </div>
               <p className="text-xl sm:text-2xl font-bold text-[#162D50]">{pc.staffCount}</p>
@@ -705,7 +714,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                           </span>
                           <div className="min-w-0">
                             <p className="font-semibold text-[#162D50] text-xs sm:text-sm leading-snug truncate">
-                              {emp.romajiName || emp.katakanaName || 'N/A'}
+                              {emp.romajiName || emp.katakanaName || '—'}
                             </p>
                             <span className="text-[10px] text-gray-400 font-mono md:hidden block">
                               {staffCode}
@@ -718,7 +727,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                                 </span>
                                 {linkedPartner && (
                                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] shrink-0 ${B2B_STATUS_PILL[linkedPartner.status] || 'bg-gray-100 text-gray-500'}`}>
-                                    {linkedPartner.status === 'Active' ? '稼働中' : linkedPartner.status === 'Expiring Soon' ? '期限間近' : linkedPartner.status}
+                                    {b2bStatusLabel(linkedPartner.status)}
                                   </span>
                                 )}
                               </p>
@@ -780,7 +789,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                       {getInitials(viewStaff)}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-sm sm:text-base font-bold text-white truncate">{viewStaff.romajiName || viewStaff.katakanaName || 'N/A'}</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-white truncate">{viewStaff.romajiName || viewStaff.katakanaName || '—'}</h3>
                       <p className="text-blue-200 text-xs mt-0.5 truncate">{viewStaff.katakanaName}</p>
                       <div className="mt-1">{getStatusBadge(getEmpStatus(viewStaff))}</div>
                     </div>
@@ -853,7 +862,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                       <div className="flex items-center justify-between">
                         <p className="font-semibold text-[#162D50]">{linkedPartner.partner_name}</p>
                         <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${B2B_STATUS_PILL[linkedPartner.status] || 'bg-gray-100 text-gray-500'}`}>
-                          {linkedPartner.status === 'Active' ? '稼働中' : linkedPartner.status === 'Expiring Soon' ? '期限間近' : linkedPartner.status}
+                          {b2bStatusLabel(linkedPartner.status)}
                         </span>
                       </div>
                       {[
@@ -984,7 +993,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                     <option value="">配属先なし</option>
                     {partners.map(p => (
                       <option key={p._id} value={p.partner_name}>
-                        {p.partner_name} — {p.industry} ({p.status === 'Active' ? '稼働中' : p.status})
+                        {p.partner_name} — {p.industry} ({b2bStatusLabel(p.status)})
                       </option>
                     ))}
                   </select>
@@ -994,7 +1003,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                       <div className={`mt-2 p-3 rounded-xl border text-xs ${B2B_STATUS_PILL[p.status] ? '' : ''} bg-indigo-50 border-indigo-100`}>
                         <div className="flex items-center justify-between">
                           <span className="font-semibold text-[#162D50]">{p.partner_name}</span>
-                          <span className={`px-2 py-0.5 rounded-full font-medium text-xs ${B2B_STATUS_PILL[p.status]}`}>{p.status}</span>
+                          <span className={`px-2 py-0.5 rounded-full font-medium text-xs ${B2B_STATUS_PILL[p.status]}`}>{b2bStatusLabel(p.status)}</span>
                         </div>
                         {p.industry && <p className="text-gray-500 mt-1">業種: {p.industry}</p>}
                         {p.contact_name && <p className="text-gray-500">担当: {p.contact_name}</p>}

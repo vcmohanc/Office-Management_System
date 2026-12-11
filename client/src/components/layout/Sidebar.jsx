@@ -220,14 +220,14 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
         </div>
 
       <div className="p-3 space-y-1 mb-2">
-        <a href="#" className={`flex items-center ${isCollapsed ? 'justify-center' : ''} px-4 py-2 text-[#4A5568] hover:bg-gray-200 rounded-md transition-colors`} title={isCollapsed ? 'Support' : undefined}>
+        <a href="#" className={`flex items-center ${isCollapsed ? 'justify-center' : ''} px-4 py-2 text-[#4A5568] hover:bg-gray-200 rounded-md transition-colors`} title={isCollapsed ? 'サポート' : undefined}>
           <HelpCircle className={`w-5 h-5 ${isCollapsed ? '' : 'mr-3'} text-gray-500`} />
           {!isCollapsed && <span className="font-medium text-sm whitespace-nowrap">サポート</span>}
         </a>
         <button 
           onClick={handleLogout}
           className={`w-full flex items-center ${isCollapsed ? 'justify-center' : ''} px-4 py-2 text-[#4A5568] hover:bg-gray-200 rounded-md transition-colors`}
-          title={isCollapsed ? 'Log Out' : undefined}
+          title={isCollapsed ? 'ログアウト' : undefined}
         >
           <LogOut className={`w-5 h-5 ${isCollapsed ? '' : 'mr-3'} text-gray-500`} />
           {!isCollapsed && <span className="font-medium text-sm whitespace-nowrap">ログアウト</span>}

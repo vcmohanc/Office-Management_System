@@ -34,7 +34,7 @@ import {
   getMergedPaymentOptions
 } from '../../utils/expenseRules.js';
 
-// 処理ルール: 立替者 × 負担先 → 処理区分 (EN spec). Must match PROCESS_TYPE_RULES in utils/expenseRules.js.
+// 処理ルール: 立替者 × 費用負担先 → 処理区分 (EN spec). Must match PROCESS_TYPE_RULES in utils/expenseRules.js.
 const STANDARD_PAYMENT_TYPES = [
   { value: 'salary_deduction', label: '給与天引き', desc: 'salary_deduction', defaultAdvancerCategory: 'VC', defaultBearingParty: 'Service Staff' },
   { value: 'salary_addition', label: '給与上乗せ', desc: 'salary_addition', defaultAdvancerCategory: 'Service Staff', defaultBearingParty: 'VC' },
@@ -61,7 +61,7 @@ export const PRESET_EXPENSE_SUGGESTIONS = [
   { label: 'その他雑費', code: 'Miscellaneous Expense', adv: '', bear: '', pay: '' }
 ];
 
-// 立替者の決め方 → 立替者カテゴリ used for 処理区分.
+// 立替者の決め方 → 立替者区分 used for 処理区分.
 // ログインユーザー is the internal user registering for the company (EN spec: VISA申請代 = VC立替 → 給与天引き);
 // 社内ユーザー is an internal user who paid personally (→ 社内立替精算). 案件ごとに選択 leaves it to the registrant.
 const PAYER_RULE_TO_ADVANCER = {
@@ -302,7 +302,7 @@ export default function CaseCategoryManagement() {
     }
 
     setFormDescription(item.description || '');
-    // Types saved before these rules existed: start from their current 立替者 / 負担先 so saving keeps them
+    // Types saved before these rules existed: start from their current 立替者 / 費用負担先 so saving keeps them
     const currentAdvancer = item.defaultAdvancerCategory || staticRule.advancerCategory || '';
     const currentBearer = item.defaultBearingParty || staticRule.bearingParty || '';
     const derivedPayerRule = ADVANCER_KIND_TO_PAYER_RULE[classifyParty(currentAdvancer)] || 'ログインユーザー';
@@ -314,7 +314,7 @@ export default function CaseCategoryManagement() {
       : [BEARER_KIND_TO_ELIGIBLE[classifyParty(currentBearer)] || 'Staff'];
     setFormEligibleBearerTypes(eligible);
     setFormRequireReceipts(item.requireReceipts !== undefined ? !!item.requireReceipts : !!item.requireReceipt);
-    // Never saved = only 郵便料金 is limited (same default as registration and the server)
+    // Never saved = only 郵送費 is limited (same default as registration and the server)
     setFormApplyPostageLimit(typeof item.applyPostageLimit === 'boolean' ? item.applyPostageLimit : item.value === 'Postage');
     setFormAllowFreeEntry(item.allowFreeEntry !== undefined ? !!item.allowFreeEntry : !!item.allowFreeExpenseName);
     setFormAdditionalFields(Array.isArray(item.additionalFields) ? item.additionalFields : []);
@@ -399,7 +399,7 @@ export default function CaseCategoryManagement() {
       else if (!resolvedBear) resolvedBear = 'Service staff';
     }
 
-    // 処理区分 follows from 立替者 × 負担先 (saved only as a display hint; registration decides it again)
+    // 処理区分 follows from 立替者 × 費用負担先 (saved only as a display hint; registration decides it again)
     const resolvedPay = (resolvedAdv && resolvedBear) ? determineProcessType(resolvedAdv, resolvedBear, customPaymentTypes) : '';
 
     // Standard 処理区分 with no DB record yet: first edit creates the override record
@@ -532,7 +532,7 @@ export default function CaseCategoryManagement() {
 
   // Sync / populate default rules from EXPENSE_RULES_MAPPING
   const handleSyncDefaultRules = async () => {
-    const confirm = await toastConfirm('既定の自動入力ルール（立替者・負担先）を各経費種別に一括適用しますか？');
+    const confirm = await toastConfirm('既定の自動入力ルール（立替者・費用負担先）を各費用種別に一括適用しますか？');
     if (!confirm) return;
 
     let updatedCount = 0;
@@ -585,7 +585,7 @@ export default function CaseCategoryManagement() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-gray-500 mt-1.5">
-              案件登録や経費申請で利用される「経費の種類」「立替者カテゴリ」「負担先」「処理区分」および連動ルールを管理します。
+              案件登録や経費申請で利用される「費用種別」「立替者区分」「費用負担先」「処理区分」および連動ルールを管理します。
             </p>
           </div>
 
@@ -617,7 +617,7 @@ export default function CaseCategoryManagement() {
               <Layers className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">経費の種類</p>
+              <p className="text-xs text-gray-500 font-medium">費用種別</p>
               <p className="text-lg font-bold text-gray-900">{expenseTypes.length} <span className="text-xs font-normal text-gray-500">項目</span></p>
             </div>
           </div>
@@ -626,7 +626,7 @@ export default function CaseCategoryManagement() {
               <UserCheck className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">立替者カテゴリ</p>
+              <p className="text-xs text-gray-500 font-medium">立替者区分</p>
               <p className="text-lg font-bold text-gray-900">{advancers.length} <span className="text-xs font-normal text-gray-500">項目</span></p>
             </div>
           </div>
@@ -635,7 +635,7 @@ export default function CaseCategoryManagement() {
               <Building2 className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">負担先</p>
+              <p className="text-xs text-gray-500 font-medium">費用負担先区分</p>
               <p className="text-lg font-bold text-gray-900">{bearers.length} <span className="text-xs font-normal text-gray-500">項目</span></p>
             </div>
           </div>
@@ -645,7 +645,7 @@ export default function CaseCategoryManagement() {
             </div>
             <div>
               <p className="text-xs text-gray-500 font-medium">処理区分</p>
-              <p className="text-lg font-bold text-gray-900">{allPaymentOptions.length} <span className="text-xs font-normal text-gray-500">種類</span></p>
+              <p className="text-lg font-bold text-gray-900">{allPaymentOptions.length} <span className="text-xs font-normal text-gray-500">項目</span></p>
             </div>
           </div>
         </div>
@@ -662,7 +662,7 @@ export default function CaseCategoryManagement() {
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
             }`}
           >
-            経費の種類 ({expenseTypes.length})
+            費用種別 ({expenseTypes.length})
           </button>
           <button
             onClick={() => setSubTab('advancers')}
@@ -672,7 +672,7 @@ export default function CaseCategoryManagement() {
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
             }`}
           >
-            立替者カテゴリ ({advancers.length})
+            立替者区分 ({advancers.length})
           </button>
           <button
             onClick={() => setSubTab('bearers')}
@@ -682,7 +682,7 @@ export default function CaseCategoryManagement() {
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
             }`}
           >
-            負担先 ({bearers.length})
+            費用負担先区分 ({bearers.length})
           </button>
           <button
             onClick={() => setSubTab('paymentTypes')}
@@ -745,7 +745,7 @@ export default function CaseCategoryManagement() {
 
       {/* Main Content Area */}
       <div className="p-6 overflow-auto flex-1">
-        {/* SUBTAB 1: 経費の種類 (Expense Types) */}
+        {/* SUBTAB 1: 費用種別 (Expense Types) */}
         {subTab === 'expenseTypes' && (
           <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left text-sm">
@@ -754,7 +754,7 @@ export default function CaseCategoryManagement() {
                   <th className="py-3 px-4">表示名（日本語）</th>
                   <th className="py-3 px-4">システムコード</th>
                   <th className="py-3 px-4">デフォルト立替者</th>
-                  <th className="py-3 px-4">デフォルト負担先</th>
+                  <th className="py-3 px-4">デフォルト費用負担先</th>
                   <th className="py-3 px-4">処理区分（自動判定）</th>
                   <th className="py-3 px-4 text-center">操作</th>
                 </tr>
@@ -763,7 +763,7 @@ export default function CaseCategoryManagement() {
                 {filteredExpenseTypes.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-gray-500 text-sm">
-                      該当する経費の種類が見つかりません
+                      該当する費用種別が見つかりません
                     </td>
                   </tr>
                 ) : (
@@ -866,14 +866,14 @@ export default function CaseCategoryManagement() {
           </div>
         )}
 
-        {/* SUBTAB 2: 立替者カテゴリ (Advancers) */}
+        {/* SUBTAB 2: 立替者区分 (Advancers) */}
         {subTab === 'advancers' && (
           <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
                 <tr>
-                  <th className="py-3 px-4">カテゴリ表示名（日本語）</th>
-                  <th className="py-3 px-4">システムコード（Value）</th>
+                  <th className="py-3 px-4">立替者区分表示名（日本語）</th>
+                  <th className="py-3 px-4">システムコード</th>
                   <th className="py-3 px-4 text-center">操作</th>
                 </tr>
               </thead>
@@ -881,7 +881,7 @@ export default function CaseCategoryManagement() {
                 {filteredAdvancers.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="py-8 text-center text-gray-500 text-sm">
-                      該当する立替者カテゴリが見つかりません
+                      該当する立替者区分が見つかりません
                     </td>
                   </tr>
                 ) : (
@@ -924,14 +924,14 @@ export default function CaseCategoryManagement() {
           </div>
         )}
 
-        {/* SUBTAB 3: 負担先 (Bearing Parties) */}
+        {/* SUBTAB 3: 費用負担先区分 (Bearing Parties) */}
         {subTab === 'bearers' && (
           <div className="border border-gray-200 rounded-lg overflow-hidden shadow-2xs">
             <table className="w-full text-left text-sm">
               <thead className="bg-gray-50 border-b border-gray-200 text-gray-700 text-xs uppercase font-semibold">
                 <tr>
-                  <th className="py-3 px-4">負担先表示名（日本語）</th>
-                  <th className="py-3 px-4">システムコード（Value）</th>
+                  <th className="py-3 px-4">費用負担先区分表示名（日本語）</th>
+                  <th className="py-3 px-4">システムコード</th>
                   <th className="py-3 px-4 text-center">操作</th>
                 </tr>
               </thead>
@@ -939,7 +939,7 @@ export default function CaseCategoryManagement() {
                 {filteredBearers.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="py-8 text-center text-gray-500 text-sm">
-                      該当する負担先が見つかりません
+                      該当する費用負担先区分が見つかりません
                     </td>
                   </tr>
                 ) : (
@@ -991,8 +991,8 @@ export default function CaseCategoryManagement() {
                   <tr>
                     <th className="py-3 px-4">表示名（日本語）</th>
                     <th className="py-3 px-4">立替者</th>
-                    <th className="py-3 px-4">負担先</th>
-                    <th className="py-3 px-4">システムコード（Value）</th>
+                    <th className="py-3 px-4">費用負担先</th>
+                    <th className="py-3 px-4">システムコード</th>
                     <th className="py-3 px-4">区分</th>
                     <th className="py-3 px-4 text-center">操作</th>
                   </tr>
@@ -1074,7 +1074,7 @@ export default function CaseCategoryManagement() {
               <div>
                 <p className="font-bold">自動連動の仕組み</p>
                 <p className="mt-1 text-blue-800 leading-relaxed">
-                  案件作成時にスタッフが「経費の種類」を選択すると、ここで定義された「立替者カテゴリ」と「負担先」が瞬時にフォームに自動反映され、それらに基づいて「処理区分（給与加算/控除/振込/手動指定等）」が自動決定されます。
+                  案件作成時にスタッフが「費用種別」を選択すると、ここで定義された「立替者区分」と「費用負担先」が瞬時にフォームに自動反映され、それらに基づいて「処理区分（給与加算/控除/振込/手動指定等）」が自動決定されます。
                 </p>
               </div>
             </div>
@@ -1107,7 +1107,7 @@ export default function CaseCategoryManagement() {
                           <span className="font-semibold text-gray-800">{adv ? toJP(adv) : '未設定'}</span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-gray-500">負担先:</span>
+                          <span className="text-gray-500">費用負担先:</span>
                           <span className="font-semibold text-gray-800">{bear ? toJP(bear) : '未設定'}</span>
                         </div>
                       </div>
@@ -1143,9 +1143,6 @@ export default function CaseCategoryManagement() {
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
                   {modalMode === 'create' ? '費用種別を追加' : '費用種別を編集'}
                 </h2>
-                <p className="text-xs text-gray-500 font-medium mt-0.5">
-                  {modalMode === 'create' ? 'Add Expense Type' : 'Edit Expense Type'}
-                </p>
               </div>
               <button
                 type="button"
@@ -1165,7 +1162,6 @@ export default function CaseCategoryManagement() {
                     1
                   </span>
                   <h3 className="font-bold text-gray-900 text-sm sm:text-base">基本情報</h3>
-                  <span className="text-xs text-gray-500 font-medium">Basic Information</span>
                 </div>
 
                 {/* 管理コード is not shown (修正依頼 11/11): the code is set from the name on create and kept on edit */}
@@ -1178,7 +1174,6 @@ export default function CaseCategoryManagement() {
                         必須
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400 mb-1.5">Expense Type Name</p>
                     <input
                       type="text"
                       required
@@ -1198,7 +1193,6 @@ export default function CaseCategoryManagement() {
                     <div className="flex items-center space-x-1.5 mb-1">
                       <label className="text-xs font-bold text-gray-800">説明・補足</label>
                     </div>
-                    <p className="text-[11px] text-gray-400 mb-1.5">Description</p>
                     <textarea
                       rows={2}
                       value={formDescription}
@@ -1221,9 +1215,8 @@ export default function CaseCategoryManagement() {
                       <label htmlFor="expenseTypeIsActive" className="text-xs font-bold text-gray-800 cursor-pointer block">
                         有効（登録画面に表示する）
                       </label>
-                      <p className="text-[11px] text-gray-400">Active</p>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                        チェックを外すと、新規案件・スタッフ経費精算の種類の選択肢に出なくなります。登録済みの案件はそのまま残ります。
+                        チェックを外すと、新規案件・スタッフ経費精算の費用種別の選択肢に出なくなります。登録済みの案件はそのまま残ります。
                       </p>
                     </div>
                   </div>
@@ -1237,7 +1230,6 @@ export default function CaseCategoryManagement() {
                     2
                   </span>
                   <h3 className="font-bold text-gray-900 text-sm sm:text-base">立替・負担設定</h3>
-                  <span className="text-xs text-gray-500 font-medium">Payer and Cost Bearer Settings</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -1249,7 +1241,6 @@ export default function CaseCategoryManagement() {
                         必須
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400 mb-1.5">Initial Payer Rule</p>
                     <select
                       value={formPayerRule}
                       onChange={(e) => {
@@ -1263,7 +1254,7 @@ export default function CaseCategoryManagement() {
                       <option value="ログインユーザー">ログインユーザー（VC側の立替）</option>
                       <option value="社内ユーザー">社内ユーザー（本人の立替）</option>
                       <option value="サービススタッフ">サービススタッフ</option>
-                      <option value="農家">農家</option>
+                      <option value="農家">クライアント（農家）</option>
                       <option value="VC">法人（VC）</option>
                       <option value="案件ごとに選択">案件ごとに選択</option>
                     </select>
@@ -1274,7 +1265,6 @@ export default function CaseCategoryManagement() {
                     <div className="flex items-center space-x-1.5 mb-1">
                       <label className="text-xs font-bold text-gray-800">立替者の選択元</label>
                     </div>
-                    <p className="text-[11px] text-gray-400 mb-1.5">Initial Payer Source</p>
                     <select
                       value={formPayerSource}
                       onChange={(e) => setFormPayerSource(e.target.value)}
@@ -1283,20 +1273,19 @@ export default function CaseCategoryManagement() {
                       <option value="ログインユーザー">ログインユーザー</option>
                       <option value="社内ユーザー">社内ユーザー</option>
                       <option value="サービススタッフ">サービススタッフ</option>
-                      <option value="農家">農家</option>
+                      <option value="農家">クライアント（農家）</option>
                       <option value="VC">法人（VC）</option>
                     </select>
                   </div>
 
-                  {/* 最終負担先の決め方 */}
+                  {/* 費用負担先の決め方 */}
                   <div>
                     <div className="flex items-center space-x-1.5 mb-1">
-                      <label className="text-xs font-bold text-gray-800">最終負担先の決め方</label>
+                      <label className="text-xs font-bold text-gray-800">費用負担先の決め方</label>
                       <span className="bg-red-50 text-red-600 text-[10px] font-bold px-1.5 py-0.2 rounded border border-red-200">
                         必須
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400 mb-1.5">Final Cost Bearer Rule</p>
                     <select
                       value={formBearerRule}
                       onChange={(e) => setFormBearerRule(e.target.value)}
@@ -1308,15 +1297,14 @@ export default function CaseCategoryManagement() {
                     </select>
                   </div>
 
-                  {/* 最終負担先として選べる区分 */}
+                  {/* 費用負担先として選べる区分 */}
                   <div>
                     <div className="flex items-center space-x-1.5 mb-1">
-                      <label className="text-xs font-bold text-gray-800">最終負担先として選べる区分</label>
+                      <label className="text-xs font-bold text-gray-800">費用負担先として選べる区分</label>
                       <span className="bg-red-50 text-red-600 text-[10px] font-bold px-1.5 py-0.2 rounded border border-red-200">
                         必須
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400 mb-2">Eligible Final Cost Bearer Types</p>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                       <label className="flex items-center space-x-1 cursor-pointer">
@@ -1327,7 +1315,6 @@ export default function CaseCategoryManagement() {
                           className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500"
                         />
                         <span className="text-gray-700">法人（VC）</span>
-                        <span className="text-[10px] text-gray-400">VC Company</span>
                       </label>
 
                       <label className="flex items-center space-x-1 cursor-pointer">
@@ -1338,7 +1325,6 @@ export default function CaseCategoryManagement() {
                           className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500"
                         />
                         <span className="text-gray-700">社内ユーザー</span>
-                        <span className="text-[10px] text-gray-400">Internal User</span>
                       </label>
 
                       <label className="flex items-center space-x-1 cursor-pointer font-medium">
@@ -1349,7 +1335,6 @@ export default function CaseCategoryManagement() {
                           className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500"
                         />
                         <span className="text-gray-800">スタッフ</span>
-                        <span className="text-[10px] text-gray-400">Service Staff</span>
                       </label>
 
                       <label className="flex items-center space-x-1 cursor-pointer">
@@ -1359,8 +1344,7 @@ export default function CaseCategoryManagement() {
                           onChange={(e) => toggleBearerType('Farm', e.target.checked)}
                           className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500"
                         />
-                        <span className="text-gray-700">農家</span>
-                        <span className="text-[10px] text-gray-400">Farm</span>
+                        <span className="text-gray-700">クライアント（農家）</span>
                       </label>
 
                       <label className="flex items-center space-x-1 cursor-pointer">
@@ -1371,7 +1355,6 @@ export default function CaseCategoryManagement() {
                           className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500"
                         />
                         <span className="text-gray-700">その他</span>
-                        <span className="text-[10px] text-gray-400">Other</span>
                       </label>
                     </div>
                   </div>
@@ -1385,7 +1368,6 @@ export default function CaseCategoryManagement() {
                     3
                   </span>
                   <h3 className="font-bold text-gray-900 text-sm sm:text-base">登録条件</h3>
-                  <span className="text-xs text-gray-500 font-medium">Registration Conditions</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
@@ -1402,7 +1384,6 @@ export default function CaseCategoryManagement() {
                       <label htmlFor="amountRequired" className="text-xs font-bold text-gray-800 cursor-pointer block">
                         金額を必須にする
                       </label>
-                      <p className="text-[11px] text-gray-400">Amount Required</p>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
                         登録時に金額の入力を必須にします。
                       </p>
@@ -1422,7 +1403,6 @@ export default function CaseCategoryManagement() {
                       <label htmlFor="requireReceipts" className="text-xs font-bold text-gray-800 cursor-pointer block">
                         領収書・添付書類を必須にする
                       </label>
-                      <p className="text-[11px] text-gray-400">Require Supporting Documents</p>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
                         登録時に領収書・請求書・画像等の添付を必須にします。
                       </p>
@@ -1442,7 +1422,6 @@ export default function CaseCategoryManagement() {
                       <label htmlFor="applyPostageLimit" className="text-xs font-bold text-gray-800 cursor-pointer block">
                         郵送費上限を適用する
                       </label>
-                      <p className="text-[11px] text-gray-400">Apply Postage Limit</p>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
                         区間別の上限を適用します。処理金額は「実費」と「上限」の低いほうになります（上限を超えても登録は止めません）。
                       </p>
@@ -1462,7 +1441,6 @@ export default function CaseCategoryManagement() {
                       <label htmlFor="allowFreeEntry" className="text-xs font-bold text-gray-800 cursor-pointer block">
                         費用名を自由入力できるようにする
                       </label>
-                      <p className="text-[11px] text-gray-400">Allow Free Entry for Expense Name</p>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
                         「その他」等で費用名を自由に入力できるようにします。
                       </p>
@@ -1478,7 +1456,6 @@ export default function CaseCategoryManagement() {
                     4
                   </span>
                   <h3 className="font-bold text-gray-900 text-sm sm:text-base">追加入力項目</h3>
-                  <span className="text-xs text-gray-500 font-medium">Additional Fields</span>
                 </div>
 
                 <div className="space-y-2">
@@ -1486,16 +1463,16 @@ export default function CaseCategoryManagement() {
                   <div className="grid grid-cols-12 gap-3 text-[11px] font-bold text-gray-700 px-2 pb-1 border-b border-blue-100">
                     <div className="col-span-1"></div>
                     <div className="col-span-5">
-                      <span>項目名</span> <span className="text-gray-400 font-normal">Field Name</span>
+                      <span>項目名</span>
                     </div>
                     <div className="col-span-3">
-                      <span>入力形式</span> <span className="text-gray-400 font-normal">Input Type</span>
+                      <span>入力形式</span>
                     </div>
                     <div className="col-span-2 text-center">
-                      <span>必須</span> <span className="text-gray-400 font-normal">Required</span>
+                      <span>必須</span>
                     </div>
                     <div className="col-span-1 text-center">
-                      <span>操作</span> <span className="text-gray-400 font-normal">Actions</span>
+                      <span>操作</span>
                     </div>
                   </div>
 
@@ -1565,7 +1542,6 @@ export default function CaseCategoryManagement() {
                   >
                     <Plus className="w-3.5 h-3.5 text-gray-600" />
                     <span>項目を追加</span>
-                    <span className="text-[10px] text-gray-400 font-normal">Add Field</span>
                   </button>
                 </div>
               </div>
@@ -1578,14 +1554,12 @@ export default function CaseCategoryManagement() {
                   className="px-5 py-2.5 text-xs sm:text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer text-center"
                 >
                   <div>キャンセル</div>
-                  <div className="text-[10px] text-gray-400">Cancel</div>
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 text-xs sm:text-sm font-bold text-white bg-[#059669] hover:bg-[#047857] rounded-lg transition-colors shadow-xs cursor-pointer text-center"
                 >
                   <div>{modalMode === 'create' ? '登録する' : '変更を保存'}</div>
-                  <div className="text-[10px] text-emerald-100 font-normal">{modalMode === 'create' ? 'Register' : 'Save Changes'}</div>
                 </button>
               </div>
             </form>
@@ -1601,7 +1575,7 @@ export default function CaseCategoryManagement() {
               <div className="flex items-center space-x-2">
                 <Box className="w-5 h-5 text-[#162D50]" />
                 <h3 className="text-base font-bold text-[#162D50]">
-                  {modalMode === 'create' ? '新規カテゴリ項目を追加' : 'カテゴリ項目の編集'}
+                  {modalMode === 'create' ? '新規区分項目を追加' : '区分項目の編集'}
                 </h3>
               </div>
               <button onClick={closeModal} className="text-gray-400 hover:text-gray-600 p-1 rounded-md transition-colors">
@@ -1620,9 +1594,9 @@ export default function CaseCategoryManagement() {
                   onChange={(e) => setFormType(e.target.value)}
                   className="w-full px-3 py-2 border border-gray-300 bg-white rounded-md text-gray-700 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#162D50] disabled:bg-gray-100 disabled:text-gray-500"
                 >
-                  <option value="AdvancerCategory">立替者カテゴリ (AdvancerCategory)</option>
-                  <option value="BearingParty">負担先 (BearingParty)</option>
-                  <option value="PaymentType">処理区分 (PaymentType)</option>
+                  <option value="AdvancerCategory">立替者区分</option>
+                  <option value="BearingParty">費用負担先区分</option>
+                  <option value="PaymentType">処理区分</option>
                 </select>
               </div>
 
@@ -1676,7 +1650,7 @@ export default function CaseCategoryManagement() {
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">負担先</label>
+                    <label className="block font-bold text-gray-700 mb-1">費用負担先</label>
                     <select
                       value={formDefaultBearer}
                       onChange={(e) => setFormDefaultBearer(e.target.value)}

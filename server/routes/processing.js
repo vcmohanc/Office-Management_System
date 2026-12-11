@@ -429,12 +429,12 @@ router.patch('/:id/farm-invoice', requirePermission('UPDATE_PROCESSING'), async 
     const { item, source, error } = await loadEditable(req.params.id);
     if (error) return res.status(error[0]).json({ message: error[1] });
     if (!FARM_INVOICE_METHODS.includes(item.method)) {
-      return res.status(400).json({ message: '派遣先請求・控除は「派遣先へ請求」「派遣先請求額から控除」の処理にだけ登録できます' });
+      return res.status(400).json({ message: '派遣先請求・控除は「農家へ請求」「農家控除」の処理にだけ登録できます' });
     }
     // 送られた項目だけ上書きする（送らなかった項目は今の値のまま）
     const merged = { ...(item.farmInvoice || {}) };
     for (const [k, v] of Object.entries(data)) if (v !== undefined) merged[k] = v;
-    if (!merged.partnerName) return res.status(400).json({ message: '対象の派遣先・農家を入力してください' });
+    if (!merged.partnerName) return res.status(400).json({ message: '対象のクライアント（農家）を入力してください' });
     if (!merged.invoiceMonth) return res.status(400).json({ message: '対象請求月を入力してください' });
     if (item.method === 'invoice_deduction' && !String(merged.deductionReason || '').trim()) {
       return res.status(400).json({ message: '控除理由を入力してください' });
@@ -446,7 +446,7 @@ router.patch('/:id/farm-invoice', requirePermission('UPDATE_PROCESSING'), async 
     if (!item.targetMonth) item.targetMonth = merged.invoiceMonth;
     await item.save();
 
-    const sourceStatus = await finishItemUpdate({ item, source, before, req, comment: item.method === 'invoice_deduction' ? '派遣先請求額から控除の内容' : '派遣先への請求の内容' });
+    const sourceStatus = await finishItemUpdate({ item, source, before, req, comment: item.method === 'invoice_deduction' ? '農家控除の内容' : '農家への請求の内容' });
     res.json({ item, sourceStatus });
   } catch (error) {
     console.error('Error saving farm invoice:', error);

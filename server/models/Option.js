@@ -15,7 +15,7 @@ const optionSchema = new mongoose.Schema({
   finalCostBearerRule: { type: String, default: '' },
   eligibleBearerTypes: { type: [String], default: [] },
   requireReceipt: { type: Boolean, default: false },
-  applyPostageLimit: { type: Boolean }, // unset = only 郵便料金 is limited (see isExpenseLimitApplied)
+  applyPostageLimit: { type: Boolean }, // unset = only 郵送費 is limited (see isExpenseLimitApplied)
   allowFreeExpenseName: { type: Boolean, default: false },
   isActive: { type: Boolean, default: true }, // 無効 = not offered on the registration screens
   amountRequired: { type: Boolean, default: true }, // 金額必須

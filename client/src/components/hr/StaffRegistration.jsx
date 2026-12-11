@@ -127,7 +127,7 @@ export default function StaffRegistration({ setActiveTab }) {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.message || 'File upload failed');
+      throw new Error(data.message || 'ファイルのアップロードに失敗しました。');
     }
     return data.fileNames[0];
   };
@@ -136,17 +136,17 @@ export default function StaffRegistration({ setActiveTab }) {
     e.preventDefault();
     
     if (age === '' || parseInt(age) < 18) {
-      toast.error("スタッフは18歳以上である必要があります。 (Staff must be at least 18 years old.)");
+      toast.error("スタッフは18歳以上である必要があります。");
       return;
     }
 
     if (!staffId) {
-      toast.error("スタッフIDを生成してください。 (Please generate a Staff ID.)");
+      toast.error("スタッフIDを生成してください。");
       return;
     }
 
     if (!department) {
-      toast.error("従業員タイプを選択してください。 (Please select an employee type.)");
+      toast.error("従業員タイプを選択してください。");
       return;
     }
     
@@ -304,10 +304,10 @@ export default function StaffRegistration({ setActiveTab }) {
                 <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider">ローマ字氏名 <span className="text-red-500">*</span></label>
                 <div className="flex gap-4">
                   <div className="flex-1">
-                    <input required name="romajiLastName" type="text" placeholder="Surname (例: YAMADA)" className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
+                    <input required name="romajiLastName" type="text" placeholder="姓（例：YAMADA）" className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
                   </div>
                   <div className="flex-1">
-                    <input required name="romajiFirstName" type="text" placeholder="Given Name (例: TARO)" className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
+                    <input required name="romajiFirstName" type="text" placeholder="名（例：TARO）" className="w-full px-4 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
                   </div>
                 </div>
               </div>
@@ -323,12 +323,12 @@ export default function StaffRegistration({ setActiveTab }) {
               <label className="border-2 border-dashed border-gray-300 rounded-lg p-6 flex flex-col items-center justify-center bg-[#F8F9FA] hover:bg-gray-50 transition-colors cursor-pointer text-gray-500 hover:text-[#162D50] aspect-square overflow-hidden relative">
                 <input type="file" name="staffPhoto" accept="image/png, image/jpeg" className="hidden" onChange={handlePhotoChange} />
                 {photoPreview ? (
-                  <img src={photoPreview} alt="Preview" className="w-full h-full object-cover absolute inset-0" />
+                  <img src={photoPreview} alt="プレビュー" className="w-full h-full object-cover absolute inset-0" />
                 ) : (
                   <>
                     <UploadCloud className="w-8 h-8 mb-3 text-gray-400" />
                     <p className="text-sm font-medium text-center">写真をアップロード</p>
-                    <p className="text-xs text-gray-400 mt-1">JPG, PNG</p>
+                    <p className="text-xs text-gray-400 mt-1">JPG、PNG</p>
                   </>
                 )}
               </label>
@@ -640,7 +640,7 @@ export default function StaffRegistration({ setActiveTab }) {
                 <p className="text-sm font-medium text-center">
                   {pledgeFileName ? pledgeFileName : "クリックまたはドラッグ＆ドロップでアップロード"}
                 </p>
-                <p className="text-xs text-gray-400 mt-1">PDF, PNG, JPG (最大 5MB)</p>
+                <p className="text-xs text-gray-400 mt-1">PDF、PNG、JPG（最大 5MB）</p>
               </label>
               <div className="flex items-center text-red-500 text-xs mt-2 font-medium">
                 <AlertCircle className="w-3 h-3 mr-1" />
