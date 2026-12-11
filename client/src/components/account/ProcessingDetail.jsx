@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
 import { toJP } from '../../utils/expenseRules.js';
 import { getStatusLabel, PROCESSING_STATUS_LABELS } from '../../utils/recordStatus.js';
-import { KIND_LABELS, yen, splitEvenly, currentMonth } from '../../utils/processingView.js';
+import { KIND_LABELS, yen, currentMonth } from '../../utils/processingView.js';
 import { ResignationSection, FarmInvoiceSection } from './ProcessingExtraSections.jsx';
 import { canDo } from '../../utils/permissions.js';
 
@@ -25,8 +25,7 @@ const inputClass = 'w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm
 function InstallmentEditor({ item, onSaved }) {
   // 親が key={更新日時} で作り直すので、初期値は props から取るだけでよい
   const [rows, setRows] = useState(() => (item.installments || []).map(i => ({ ...i })));
-  const [count, setCount] = useState(3);
-  const [startMonth, setStartMonth] = useState(item.targetMonth || currentMonth());
+  const startMonth = item.targetMonth || currentMonth();
   const [editing, setEditing] = useState(false);
 
   const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
@@ -91,17 +90,6 @@ function InstallmentEditor({ item, onSaved }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2 bg-gray-50 p-2 rounded-md">
-        <label className="text-xs text-gray-600">開始月
-          <input type="month" value={startMonth} onChange={e => setStartMonth(e.target.value)} className={inputClass} />
-        </label>
-        <label className="text-xs text-gray-600 w-20">回数
-          <input type="number" min="1" max="60" value={count} onChange={e => setCount(e.target.value)} className={inputClass} />
-        </label>
-        <button type="button" disabled={rows.some(isDone)}
-          onClick={() => setRows(splitEvenly(item.plannedAmount, count, startMonth))}
-          className="text-xs font-bold text-white bg-gray-600 px-3 py-2 rounded-md disabled:opacity-40">均等に分ける</button>
-      </div>
       <table className="w-full text-sm">
         <thead className="text-xs text-gray-500"><tr><th className="text-left">対象月</th><th className="text-left">金額</th><th /></tr></thead>
         <tbody>

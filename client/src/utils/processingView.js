@@ -26,25 +26,6 @@ export const currentMonth = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 };
 
-/** YYYY-MM に n か月足す */
-export function addMonths(month, n) {
-  const [y, m] = String(month || currentMonth()).split('-').map(Number);
-  const d = new Date(y, m - 1 + n, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-/**
- * 金額を n 回に分ける。端数は1回目に寄せる（合計は必ず元の金額と一致）。
- * @returns {{ month: string, amount: number }[]}
- */
-export function splitEvenly(total, count, startMonth) {
-  const n = Math.max(1, Math.floor(Number(count) || 1));
-  const amount = Math.max(0, Math.round(Number(total) || 0));
-  const base = Math.floor(amount / n);
-  const rest = amount - base * n;
-  return Array.from({ length: n }, (_, i) => ({ month: addMonths(startMonth, i), amount: base + (i === 0 ? rest : 0) }));
-}
-
 // 退職時の天引き：未回収のときの対応
 export const UNCOLLECTED_ACTIONS = { cash: '現金回収', vc_burden: 'VC負担', other: 'その他' };
 

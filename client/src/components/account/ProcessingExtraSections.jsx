@@ -10,7 +10,6 @@ import { resignationWarnings, defaultInvoiceText, UNCOLLECTED_ACTIONS } from '..
 
 const inputClass = 'w-full px-2 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]';
 const dateOnly = (d) => (d ? String(d).slice(0, 10) : '');
-const jaDate = (d) => (d ? new Date(d).toLocaleDateString('ja-JP') : '—');
 
 async function patchJson(path, body) {
   const res = await apiFetch(path, { method: 'PATCH', body: JSON.stringify(body) });
@@ -25,10 +24,8 @@ async function patchJson(path, body) {
 export function ResignationSection({ item, onSaved }) {
   const saved = item.resignation || {};
   const [open, setOpen] = useState(Boolean(item.resignation));
-  const [candidates, setCandidates] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState(() => ({
-    resignationId: saved.resignationId || '',
     consentDate: dateOnly(saved.consentDate),
     pledgeFile: saved.pledgeFile || '',
     confirmedBy: saved.confirmedBy || '',
@@ -39,18 +36,7 @@ export function ResignationSection({ item, onSaved }) {
     note: saved.note || ''
   }));
 
-  // このスタッフの退職データを探す（あれば「退職予定」として知らせる）
-  useEffect(() => {
-    let ignore = false;
-    apiFetch(`/api/processing/${item._id}/resignations`)
-      .then(r => (r.ok ? r.json() : []))
-      .then(list => { if (!ignore) setCandidates(Array.isArray(list) ? list : []); })
-      .catch(() => {});
-    return () => { ignore = true; };
-  }, [item._id]);
-
   const set = (key, value) => setForm(f => ({ ...f, [key]: value }));
-  const selected = candidates.find(c => c._id === form.resignationId);
   const warnings = resignationWarnings(form);
 
   const upload = async (e) => {
@@ -91,11 +77,6 @@ export function ResignationSection({ item, onSaved }) {
   return (
     <section>
       <h4 className="text-xs font-bold text-gray-500 mb-2">退職時の天引き（要件定義 1-11）</h4>
-      {candidates.length > 0 && !open && (
-        <div className="rounded-md bg-red-50 text-red-800 px-3 py-2 mb-2">
-          このスタッフには退職データがあります（最終給与日：{jaDate(candidates[0].finalPayDate)}）。最終給与で回収できるか確認してください。
-        </div>
-      )}
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="text-sm font-bold text-[#162D50] border border-[#162D50] px-3 py-1.5 rounded-md hover:bg-gray-50">
           退職時の天引きを登録
@@ -107,16 +88,6 @@ export function ResignationSection({ item, onSaved }) {
               {warnings.map(w => <li key={w}>{w}</li>)}
             </ul>
           )}
-          <label className="block text-xs text-gray-600">退職データ
-            <select value={form.resignationId} onChange={e => set('resignationId', e.target.value)} className={inputClass}>
-              <option value="">（選ばない）</option>
-              {candidates.map(c => (
-                <option key={c._id} value={c._id}>{c.name}・退職日 {jaDate(c.resignationDate)}・{c.status}</option>
-              ))}
-            </select>
-          </label>
-          {selected && <p className="text-xs text-gray-600">最終給与日：{jaDate(selected.finalPayDate)}</p>}
-          {!candidates.length && <p className="text-xs text-gray-500">このスタッフの退職データは見つかりませんでした（人事部門の「退職」で登録します）。</p>}
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-xs text-gray-600">本人同意日
               <input type="date" value={form.consentDate} onChange={e => set('consentDate', e.target.value)} className={inputClass} />

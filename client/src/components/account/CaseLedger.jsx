@@ -111,13 +111,12 @@ export default function CaseLedger() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState(EMPTY_LEDGER_FILTER);
-  const [includeCancelled, setIncludeCancelled] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
 
   const load = useCallback(async () => {
     try {
       const [ledgerRes, optRes] = await Promise.all([
-        apiFetch(`/api/processing/ledger${includeCancelled ? '?includeCancelled=true' : ''}`),
+        apiFetch('/api/processing/ledger?includeCancelled=true'),
         apiFetch('/api/options')
       ]);
       if (!ledgerRes.ok) throw new Error(String(ledgerRes.status));
@@ -135,7 +134,7 @@ export default function CaseLedger() {
     } finally {
       setLoading(false);
     }
-  }, [includeCancelled]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -212,7 +211,6 @@ export default function CaseLedger() {
           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={filter.waitingSalary} onChange={set('waitingSalary')} className="w-4 h-4" />給与天引き待ち</label>
           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={filter.waitingFarm} onChange={set('waitingFarm')} className="w-4 h-4" />派遣先請求控除待ち</label>
           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={filter.missingAttachment} onChange={set('missingAttachment')} className="w-4 h-4" />添付不足</label>
-          <label className="flex items-center gap-1.5 cursor-pointer text-gray-600"><input type="checkbox" checked={includeCancelled} onChange={e => setIncludeCancelled(e.target.checked)} className="w-4 h-4" />取消も表示</label>
           {filtered && (
             <button onClick={() => setFilter(EMPTY_LEDGER_FILTER)} className="ml-auto px-3 py-1.5 rounded-md bg-gray-100 text-gray-700 text-sm font-bold hover:bg-gray-200">条件をクリア</button>
           )}

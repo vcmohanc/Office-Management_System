@@ -144,7 +144,6 @@ export default function CaseList({ setActiveTab: onNavigate }) {
   });
 
   const [statusFilter, setStatusFilter] = useState('すべてのステータス');
-  const [showCancelled, setShowCancelled] = useState(false); // 取消も表示
   const [processingRefreshKey, setProcessingRefreshKey] = useState(0);
   const [expenseTypeFilter, setExpenseTypeFilter] = useState('すべての種類');
   const [processFilter, setProcessFilter] = useState('すべての処理区分');
@@ -762,7 +761,6 @@ export default function CaseList({ setActiveTab: onNavigate }) {
   const allRecords = [...mappedCases, ...mappedClaims]
     .filter(c => {
       if (c.status && c.status.includes('完了')) return false;
-      if (c.status === CANCELLED && !showCancelled) return false;
       if (user.role === 'support') {
         const reg = c.registered_by || c.registeredBy;
         return reg === user.username;
@@ -923,7 +921,7 @@ export default function CaseList({ setActiveTab: onNavigate }) {
           <div className="relative">
             <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="w-full pl-4 pr-10 py-2 border border-gray-300 rounded-md text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600">
               <option value="すべてのステータス">すべてのステータス</option>
-              {['新た', '拒否', '修正依頼', '再提出済み', '保留', ...(showCancelled ? ['取消'] : [])].map(status => (
+              {['新た', '拒否', '修正依頼', '再提出済み', '保留', '取消'].map(status => (
                 <option key={status} value={status}>{status}</option>
               ))}
             </select>
@@ -969,10 +967,6 @@ export default function CaseList({ setActiveTab: onNavigate }) {
             クリア
           </button>
         )}
-        <label className="flex items-center gap-2 text-sm text-gray-600 whitespace-nowrap h-[38px] cursor-pointer select-none">
-          <input type="checkbox" checked={showCancelled} onChange={e => setShowCancelled(e.target.checked)} className="w-4 h-4" />
-          取消も表示
-        </label>
       </div>
 
       {/* Data Table — Mobile cards */}

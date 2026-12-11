@@ -89,8 +89,6 @@ const AUDIT_FIELD_LABELS = {
   deductionReason: '控除理由',
   invoiceText: '請求書への表示内容',
   // 退職時の天引き（1-11）の項目
-  resignationId: '退職データ',
-  finalPayDate: '最終給与日',
   consentDate: '本人同意日',
   pledgeFile: '天引き誓約書',
   confirmedBy: '確認者',

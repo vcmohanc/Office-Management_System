@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import toast from 'react-hot-toast';
 import { Search, RefreshCw } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
 import { toJP, getProcessTypeLabel } from '../../utils/expenseRules.js';
 import { getStatusLabel, PROCESSING_STATUS_LABELS } from '../../utils/recordStatus.js';
-import { PROCESSING_TABS, processingTabOf, KIND_LABELS, yen, currentMonth, resignationWarnings } from '../../utils/processingView.js';
+import { PROCESSING_TABS, processingTabOf, KIND_LABELS, yen } from '../../utils/processingView.js';
 import ProcessingDetail from './ProcessingDetail.jsx';
-import { canDo } from '../../utils/permissions.js';
 
 // 処理一覧（英語版仕様 4・要件定義 1-7〜1-10）。設計：docs/処理側_設計案.md §3-1
 
@@ -37,9 +35,7 @@ export default function ProcessingList() {
   const [statusFilter, setStatusFilter] = useState('open');
   const [monthFilter, setMonthFilter] = useState('');
   const [search, setSearch] = useState('');
-  const [showAuto, setShowAuto] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
-  const [checked, setChecked] = useState(() => new Set());
 
   const load = useCallback(async () => {
     try {
@@ -75,7 +71,6 @@ export default function ProcessingList() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter(i => {
-      if (!showAuto && i.autoCompleted) return false;
       if (statusFilter === 'open' && !['PENDING', 'IN_PROGRESS', 'ON_HOLD'].includes(i.status)) return false;
       if (!['open', 'all'].includes(statusFilter) && i.status !== statusFilter) return false;
       if (monthFilter) {
@@ -89,7 +84,7 @@ export default function ProcessingList() {
       }
       return true;
     });
-  }, [items, search, statusFilter, monthFilter, showAuto]);
+  }, [items, search, statusFilter, monthFilter]);
 
   const counts = useMemo(() => {
     const c = { staff: 0, farm: 0, other: 0 };
@@ -100,32 +95,6 @@ export default function ProcessingList() {
   const rows = visible.filter(i => processingTabOf(i) === tab);
   const selected = items.find(i => i._id === selectedId) || null;
   const totals = rows.reduce((t, i) => ({ planned: t.planned + (i.plannedAmount || 0), remaining: t.remaining + Math.max(i.remainingAmount || 0, 0) }), { planned: 0, remaining: 0 });
-
-  const toggleCheck = (id) => setChecked(prev => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
-  const checkable = rows.filter(i => ['PENDING', 'IN_PROGRESS'].includes(i.status));
-  const allChecked = checkable.length > 0 && checkable.every(i => checked.has(i._id));
-
-  const bulkDone = async () => {
-    const ids = checkable.filter(i => checked.has(i._id)).map(i => i._id);
-    if (!ids.length) return;
-    const month = monthFilter || currentMonth();
-    const res = await apiFetch('/api/processing/bulk-done', { method: 'POST', body: JSON.stringify({ ids, month }) });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      toast.error(data?.message || 'まとめて処理できませんでした');
-      return;
-    }
-    toast.success(`${data.done} 件を処理済みにしました${data.skipped.length ? `（${data.skipped.length} 件は対象外）` : ''}`);
-    if (data.skipped.length) {
-      toast(data.skipped.slice(0, 5).map(s => `・${s.reason}`).join('\n'), { duration: 6000 });
-    }
-    setChecked(new Set());
-    load();
-  };
 
   return (
     <div className="p-4 sm:p-6">
@@ -147,10 +116,6 @@ export default function ProcessingList() {
           <label className="block text-xs font-bold text-gray-600 mb-1">対象月</label>
           <input type="month" value={monthFilter} onChange={e => setMonthFilter(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm" />
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-600 h-[38px] cursor-pointer select-none">
-          <input type="checkbox" checked={showAuto} onChange={e => setShowAuto(e.target.checked)} className="w-4 h-4" />
-          処理不要・VC負担も表示
-        </label>
         <button type="button" onClick={load} className="ml-auto flex items-center gap-1 text-sm text-gray-600 border border-gray-300 px-3 py-2 rounded-md hover:bg-gray-50">
           <RefreshCw className="w-4 h-4" />再読み込み
         </button>
@@ -158,7 +123,7 @@ export default function ProcessingList() {
 
       <div className="flex gap-1 border-b border-gray-200 mb-4">
         {PROCESSING_TABS.map(t => (
-          <button key={t.key} type="button" onClick={() => { setTab(t.key); setChecked(new Set()); }} title={t.hint}
+          <button key={t.key} type="button" onClick={() => setTab(t.key)} title={t.hint}
             className={`px-4 py-2 text-sm font-bold border-b-2 -mb-px ${tab === t.key ? 'border-[#162D50] text-[#162D50]' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
             {t.label}
             <span className="ml-2 text-xs font-medium bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{counts[t.key]}</span>
@@ -170,21 +135,12 @@ export default function ProcessingList() {
         <div className="flex-1 min-w-0 w-full">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-sm text-gray-600">
             <span>{rows.length} 件 ／ 予定額 {yen(totals.planned)} ／ 残額 <span className="font-bold text-orange-600">{yen(totals.remaining)}</span></span>
-            <button type="button" onClick={bulkDone} disabled={!canDo('UPDATE_PROCESSING') || ![...checked].some(id => checkable.some(i => i._id === id))}
-              title={canDo('UPDATE_PROCESSING') ? '' : '「給与処理」の担当だけが使えます'}
-              className="font-bold text-white bg-[#0A192F] px-3 py-1.5 rounded-md disabled:opacity-40 disabled:cursor-not-allowed">
-              選択した処理を処理済みにする{monthFilter ? `（${monthFilter} 分）` : ''}
-            </button>
           </div>
 
           <div className="overflow-x-auto bg-white border border-gray-200 rounded-md">
             <table className="min-w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500">
                 <tr>
-                  <th className="px-3 py-2">
-                    <input type="checkbox" checked={allChecked} disabled={!checkable.length} title="未処理・処理中をすべて選択"
-                      onChange={() => setChecked(allChecked ? new Set() : new Set(checkable.map(i => i._id)))} />
-                  </th>
                   <th className="px-3 py-2 text-left">ケースID</th>
                   <th className="px-3 py-2 text-left">対象</th>
                   <th className="px-3 py-2 text-left">処理</th>
@@ -198,10 +154,10 @@ export default function ProcessingList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {loading && <tr><td colSpan={11} className="px-3 py-6 text-center text-gray-500">読み込み中...</td></tr>}
-                {!loading && loadError && <tr><td colSpan={11} className="px-3 py-6 text-center text-red-600">{loadError}</td></tr>}
+                {loading && <tr><td colSpan={10} className="px-3 py-6 text-center text-gray-500">読み込み中...</td></tr>}
+                {!loading && loadError && <tr><td colSpan={10} className="px-3 py-6 text-center text-red-600">{loadError}</td></tr>}
                 {!loading && !loadError && !rows.length && (
-                  <tr><td colSpan={11} className="px-3 py-6 text-center text-gray-500">該当する処理はありません。案件を支払承認すると、ここに処理が出ます。</td></tr>
+                  <tr><td colSpan={10} className="px-3 py-6 text-center text-gray-500">該当する処理はありません。案件を支払承認すると、ここに処理が出ます。</td></tr>
                 )}
                 {rows.map(i => {
                   const s = i.sourceInfo || {};
@@ -209,9 +165,6 @@ export default function ProcessingList() {
                   return (
                     <tr key={i._id} onClick={() => setSelectedId(i._id)}
                       className={`cursor-pointer hover:bg-gray-50 ${selectedId === i._id ? 'bg-blue-50/60' : ''}`}>
-                      <td className="px-3 py-2" onClick={e => e.stopPropagation()}>
-                        <input type="checkbox" checked={checked.has(i._id)} disabled={!['PENDING', 'IN_PROGRESS'].includes(i.status)} onChange={() => toggleCheck(i._id)} />
-                      </td>
                       <td className="px-3 py-2 font-medium text-[#162D50] whitespace-nowrap">{s.code || i.sourceCode}</td>
                       <td className="px-3 py-2">{i.partyName || s.staffName || '—'}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
@@ -230,7 +183,6 @@ export default function ProcessingList() {
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_BADGE[i.status] || ''}`}>{PROCESSING_STATUS_LABELS[i.status] || i.status}</span>
                         {['ON_HOLD', 'CANCELLED'].includes(s.status) && <span className="ml-1 text-xs text-gray-500">案件：{getStatusLabel(s.status)}</span>}
-                        {i.resignation && <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200" title={resignationWarnings(i.resignation).join('\n') || '退職時の天引き'}>退職{resignationWarnings(i.resignation).length ? '・不足あり' : ''}</span>}
                       </td>
                     </tr>
                   );

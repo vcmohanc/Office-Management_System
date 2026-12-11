@@ -91,7 +91,7 @@ function ItemExtras({ item }) {
       {r && (
         <div>
           <span className="font-bold text-gray-600">退職時の天引き：</span>
-          {[r.finalPayDate && `最終給与日 ${day(r.finalPayDate)}`, `本人同意日 ${day(r.consentDate)}`, `確認者 ${r.confirmedBy || '—'}`, `最終給与で回収 ${collectibleLabel(r.collectibleInFinalPay)}`,
+          {[`本人同意日 ${day(r.consentDate)}`, `確認者 ${r.confirmedBy || '—'}`, `最終給与で回収 ${collectibleLabel(r.collectibleInFinalPay)}`,
             r.collectibleInFinalPay === false && `回収できない金額 ${yen(r.uncollectibleAmount)}（${UNCOLLECTED_ACTIONS[r.uncollectedAction] || '対応未定'}）`].filter(Boolean).join(' ／ ')}
           {warnings.length > 0 && <div className="text-amber-700 mt-0.5">⚠ {warnings.join('・')}</div>}
         </div>

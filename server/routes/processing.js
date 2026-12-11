@@ -6,7 +6,6 @@ import Case from '../models/Case.js';
 import Claim from '../models/Claim.js';
 import { requirePermission } from '../utils/permissions.js';
 import { writeAudit, diffFields } from '../utils/audit.js';
-import Resignation from '../models/Resignation.js';
 import Option from '../models/Option.js';
 import { recalcItem, syncSourceStatus, METHOD_LABELS, AUTO_DONE_METHODS, FARM_INVOICE_METHODS, RESIGNATION_METHODS, CANCELLED, ON_HOLD } from '../utils/processing.js';
 
@@ -347,51 +346,9 @@ router.patch('/:id/installments/:instId', requirePermission('UPDATE_PROCESSING')
   }
 });
 
-// まとめて処理済みにする（給与締め用）。分割のある処理は指定月の明細だけ、無い処理は全額を済みにする
-const bulkSchema = z.object({
-  ids: z.array(z.string().max(40)).min(1).max(500),
-  month: z.string().regex(monthRe).optional()
-});
-
-router.post('/bulk-done', requirePermission('UPDATE_PROCESSING'), async (req, res) => {
-  try {
-    const parsed = bulkSchema.safeParse(req.body || {});
-    if (!parsed.success) return res.status(400).json({ message: '入力内容を確認してください', errors: parsed.error.issues });
-    const { ids, month } = parsed.data;
-
-    const result = { done: 0, skipped: [] };
-    for (const id of ids) {
-      const { item, source, error } = await loadEditable(id);
-      if (error) { result.skipped.push({ id, reason: error[1] }); continue; }
-      if (item.status === 'DONE' || item.status === ON_HOLD) { result.skipped.push({ id, reason: item.status === ON_HOLD ? '保留中' : '処理済み' }); continue; }
-
-      const before = item.toObject();
-      if (item.installments.length) {
-        const inst = item.installments.find(i => i.status === 'PENDING' && (!month || i.month === month));
-        if (!inst) { result.skipped.push({ id, reason: `${month || ''} の未処理の明細がありません` }); continue; }
-        inst.status = 'DONE';
-        inst.doneAmount = inst.amount;
-        inst.processedDate = new Date();
-      } else {
-        item.doneAmount = item.plannedAmount;
-      }
-      item.processedDate = new Date();
-      if (!item.handler) item.handler = req.user.username || '';
-      recalcItem(item);
-      await item.save();
-      await finishItemUpdate({ item, source, before, req, comment: 'まとめて処理済み' });
-      result.done++;
-    }
-    res.json(result);
-  } catch (error) {
-    console.error('Error in bulk processing:', error);
-    res.status(500).json({ message: 'まとめて処理できませんでした' });
-  }
-});
-
 // ── 退職時の天引き（要件定義 1-11）────────────────────────────────────────
 
-/** 退職時の天引きで足りない項目。誓約書が無くても保存はできる（警告だけ。お客様の確認待ち：設計案 §8） */
+/** 退職時の天引きで足りない項目。誓約書が無くても保存はできる（警告だけ。社内で決定：設計案 §8） */
 export function resignationWarnings(r) {
   const warnings = [];
   if (!r) return warnings;
@@ -403,7 +360,6 @@ export function resignationWarnings(r) {
 
 const dateOrEmpty = z.string().max(40).refine(v => !v || !Number.isNaN(new Date(v).getTime()), '日付の形式が正しくありません');
 const resignationSchema = z.object({
-  resignationId: z.string().max(40).optional().default(''),
   consentDate: dateOrEmpty.optional().default(''),
   pledgeFile: z.string().max(300).optional().default(''),
   confirmedBy: z.string().max(100).optional().default(''),
@@ -412,38 +368,6 @@ const resignationSchema = z.object({
   uncollectedAction: z.enum(['', 'cash', 'vc_burden', 'other']).optional().default(''),
   uncollectedNote: z.string().max(1000).optional().default(''),
   note: z.string().max(2000).optional().default('')
-});
-
-const employeeStaffCode = (emp) => (emp?._id ? `ID-${String(emp._id).slice(-6).toUpperCase()}` : '');
-
-// その処理のスタッフの退職データ（案件の staff_id は「ID-」＋社員の _id 末尾6桁。名前でも探す）
-router.get('/:id/resignations', requirePermission('EDIT_RESIGNATION'), async (req, res) => {
-  try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ message: '処理が見つかりません' });
-    const item = await ProcessingItem.findById(req.params.id).lean();
-    if (!item) return res.status(404).json({ message: '処理が見つかりません' });
-    const source = await MODELS[item.source.kind].findOne(byIdQuery(item.source.id)).select('staff_id staff_name full_name').lean();
-    const staffId = source?.staff_id || '';
-    const staffName = (source?.staff_name || source?.full_name || '').trim();
-    const list = await Resignation.find({ status: { $ne: 'キャンセル' } }).populate('employeeId', 'staffId romajiName katakanaName').sort({ createdAt: -1 }).lean();
-    const matches = list.filter(r => {
-      const emp = r.employeeId;
-      if (!emp) return false;
-      return (staffId && (staffId === employeeStaffCode(emp) || staffId === emp.staffId)) ||
-        (staffName && [emp.romajiName, emp.katakanaName].filter(Boolean).some(n => n.trim() === staffName));
-    }).map(r => ({
-      _id: String(r._id),
-      name: r.employeeId?.romajiName || r.employeeId?.katakanaName || '',
-      status: r.status,
-      resignationDate: r.resignationDate || null,
-      lastWorkingDate: r.lastWorkingDate || null,
-      finalPayDate: r.finalPayDate || null
-    }));
-    res.json(matches);
-  } catch (error) {
-    console.error('Error finding resignations:', error);
-    res.status(500).json({ message: '退職データを取得できませんでした' });
-  }
 });
 
 router.patch('/:id/resignation', requirePermission('EDIT_RESIGNATION'), async (req, res) => {
@@ -464,24 +388,12 @@ router.patch('/:id/resignation', requirePermission('EDIT_RESIGNATION'), async (r
       }
       if (!data.uncollectedAction) return res.status(400).json({ message: '未回収のときの対応を選んでください' });
     }
-    if (data.resignationId && !mongoose.Types.ObjectId.isValid(data.resignationId)) {
-      return res.status(400).json({ message: '退職データの指定が正しくありません' });
-    }
-
-    let finalPayDate = null;
-    if (data.resignationId) {
-      const r = await Resignation.findById(data.resignationId).select('finalPayDate').lean();
-      if (!r) return res.status(400).json({ message: '退職データが見つかりません' });
-      finalPayDate = r.finalPayDate || null;
-    }
-
     const before = item.toObject();
     item.resignation = {
       ...data,
       consentDate: data.consentDate ? new Date(data.consentDate) : null,
       uncollectibleAmount: data.collectibleInFinalPay === false ? data.uncollectibleAmount : 0,
-      uncollectedAction: data.collectibleInFinalPay === false ? data.uncollectedAction : '',
-      finalPayDate
+      uncollectedAction: data.collectibleInFinalPay === false ? data.uncollectedAction : ''
     };
     item.markModified('resignation');
     await item.save();

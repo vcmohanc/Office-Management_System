@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { processingTabOf, splitEvenly, addMonths, resignationWarnings, defaultInvoiceText } from './processingView.js';
+import { processingTabOf, resignationWarnings, defaultInvoiceText } from './processingView.js';
 
 describe('processingTabOf (処理一覧のタブ)', () => {
   it('相手がスタッフならスタッフ、農家ならクライアント、それ以外はその他', () => {
@@ -8,21 +8,6 @@ describe('processingTabOf (処理一覧のタブ)', () => {
     assert.equal(processingTabOf({ partyType: 'FARM' }), 'farm');
     assert.equal(processingTabOf({ partyType: 'VC' }), 'other');
     assert.equal(processingTabOf({}), 'other');
-  });
-});
-
-describe('splitEvenly (分割を均等に)', () => {
-  it('合計は元の金額と一致し、端数は1回目に寄せる', () => {
-    const rows = splitEvenly(10000, 3, '2026-11');
-    assert.deepEqual(rows.map(r => r.month), ['2026-11', '2026-12', '2027-01']);
-    assert.deepEqual(rows.map(r => r.amount), [3334, 3333, 3333]);
-    assert.equal(rows.reduce((s, r) => s + r.amount, 0), 10000);
-  });
-  it('回数が 0 や不正なら1回', () => {
-    assert.equal(splitEvenly(5000, 0, '2027-01').length, 1);
-  });
-  it('addMonths は年をまたぐ', () => {
-    assert.equal(addMonths('2026-12', 1), '2027-01');
   });
 });
 
