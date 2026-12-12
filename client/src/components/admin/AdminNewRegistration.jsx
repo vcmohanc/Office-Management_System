@@ -14,6 +14,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { industryLabel } from '../../constants.js';
 
 export default function AdminNewRegistration({ setActiveTab, initialRole = 'account', fromTab = 'Dashboard', lockRole }) {
   const isSupportOnly = lockRole === 'support' || initialRole === 'support';
@@ -89,7 +90,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
     if (!q) return partners;
     return partners.filter(p => {
       const matchName = (p.partner_name || '').toLowerCase().includes(q);
-      const matchInd = (p.industry || '').toLowerCase().includes(q);
+      const matchInd = (p.industry || '').toLowerCase().includes(q) || industryLabel(p.industry).toLowerCase().includes(q);
       const matchBranches = Array.isArray(p.workplaceCategories) && p.workplaceCategories.some(b => b.toLowerCase().includes(q));
       return matchName || matchInd || matchBranches;
     });
@@ -362,7 +363,7 @@ export default function AdminNewRegistration({ setActiveTab, initialRole = 'acco
                               </p>
                               {p.industry && (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-600 truncate max-w-[130px]">
-                                  {p.industry}
+                                  {industryLabel(p.industry)}
                                 </span>
                               )}
                             </div>

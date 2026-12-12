@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { MapPin, ChevronDown, X, Check, Search } from 'lucide-react';
-import { flattenPrefectures, loadRegions, normalizeSearchString, getCleanRegionName } from '../../utils/regionHelper.js';
+import { flattenPrefectures, loadRegions, normalizeSearchString, getCleanRegionName, regionDisplayName } from '../../utils/regionHelper.js';
 
 /**
  * Dynamic Searchable Combobox/Select for Regions & Prefectures
@@ -20,14 +20,15 @@ export default function SearchableRegionSelect({
   id
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [inputValue, setInputValue] = useState(value || '');
+  // 入力欄には表示名（英語の地方名は日本語）を出す。保存する値は value のまま
+  const [inputValue, setInputValue] = useState(regionDisplayName(value));
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
   // Sync internal input value when external value changes
   useEffect(() => {
-    setInputValue(value || '');
+    setInputValue(regionDisplayName(value));
   }, [value]);
 
   // Click outside listener to close dropdown
@@ -36,7 +37,7 @@ export default function SearchableRegionSelect({
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setIsOpen(false);
         // If closed without explicit pick, commit what was typed if different
-        if (inputValue !== value && onChange) {
+        if (inputValue !== regionDisplayName(value) && onChange) {
           onChange(inputValue);
         }
       }
@@ -56,7 +57,7 @@ export default function SearchableRegionSelect({
         seen.add(val);
         list.push({
           id: r._id || val,
-          label: val,
+          label: regionDisplayName(val),
           value: val,
           type: 'region',
           sub: '地域マスタ'
@@ -105,6 +106,7 @@ export default function SearchableRegionSelect({
     const matchedRegions = dbRegionOptions.filter((opt) => {
       return (
         opt.label.toLowerCase().includes(q.toLowerCase()) ||
+        normalizeSearchString(opt.value).includes(norm) ||
         normalizeSearchString(opt.label).includes(norm) ||
         normalizeSearchString(opt.sub).includes(norm)
       );
@@ -126,7 +128,7 @@ export default function SearchableRegionSelect({
   }, [dbRegionOptions, prefectureOptions, inputValue]);
 
   const handleSelectOption = (opt) => {
-    setInputValue(opt.value);
+    setInputValue(opt.label);
     setIsOpen(false);
     if (onChange) {
       onChange(opt.value);
@@ -146,7 +148,7 @@ export default function SearchableRegionSelect({
     if (e.key === 'Enter') {
       e.preventDefault();
       setIsOpen(false);
-      if (onChange) {
+      if (onChange && inputValue !== regionDisplayName(value)) {
         onChange(inputValue);
       }
     } else if (e.key === 'Escape') {

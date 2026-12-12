@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { HIDDEN_TABS } from '../utils/permissions.js';
 import Sidebar from './layout/Sidebar';
 import Header from './layout/Header';
 import DashboardHome from './dashboard/DashboardHome';
@@ -24,12 +25,15 @@ import B2BDashboard from './b2b/B2BDashboard';
 export default function Dashboard({ setToken }) {
   const user = JSON.parse(localStorage.getItem('user')) || { role: 'admin', username: 'admin' };
   
-  const [activeTab, setActiveTab] = useState(() => {
-    if (user.role === 'hr') return '人事部門';
+  // 一旦非表示の画面（HIDDEN_TABS）へは移らず、スタッフ一覧を開く（戻るボタン等から来ても同じ）
+  const visibleTab = (tab) => (HIDDEN_TABS.includes(tab) ? 'Staff List' : tab);
+  const [activeTab, setActiveTabRaw] = useState(() => {
+    if (user.role === 'hr') return visibleTab('人事部門');
     if (user.role === 'account') return '経理部門';
     if (user.role === 'support') return 'サポート部門';
     return 'B2B部門';
   });
+  const setActiveTab = useCallback((tab) => setActiveTabRaw(visibleTab(tab)), []);
 
   // Guard: if non-admin user lands on generic 'Dashboard', route to their department dashboard
   useEffect(() => {

@@ -12,6 +12,9 @@ import {
   caseListCsv, payrollCsv, farmInvoiceCsv
 } from '../../utils/caseLedger.js';
 import RecordProcessingPanel from '../common/RecordProcessingPanel.jsx';
+import { workPlaceLabel } from '../../constants.js';
+import { cancelRecord, CANCELLED } from '../../utils/recordActions.js';
+import { canDo } from '../../utils/permissions.js';
 
 // 立替一覧（要件定義 1-15・1-16）・案件詳細（1-17）・CSV 3種類（1-19）。設計：docs/処理側_設計案.md §3-2〜3-4
 // 申請の確認・承認は「内容確認」、承認後の処理の更新は「処理一覧」で行う。ここは全件を見渡して出力する画面。
@@ -40,8 +43,13 @@ function Field({ label, children }) {
 }
 
 /** 案件詳細（1-17）：基本情報 → 立替者・対象・費用負担先 → 金額 → 添付 → 精算・回収の処理 → 履歴 */
-function LedgerDetail({ row, onClose }) {
+function LedgerDetail({ row, onClose, onChanged }) {
   const limited = row.limitAmount != null && row.actualAmount != null;
+  // 承認後の案件の取消（要件 1-14）。処理済みの分がある案件はサーバーが断る
+  const cancel = async () => {
+    const done = await cancelRecord({ _id: row.id, isClaim: row.isClaim, displayId: row.code });
+    if (done) onChanged();
+  };
   return (
     <div className="bg-white border border-gray-200 rounded-md shadow-sm">
       <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
@@ -49,7 +57,12 @@ function LedgerDetail({ row, onClose }) {
           <div className="text-xs text-gray-500">{row.isClaim ? 'スタッフ経費精算' : '案件'}</div>
           <h3 className="text-lg font-bold text-[#162D50]">{row.code}</h3>
         </div>
-        <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md" title="閉じる"><X className="w-5 h-5" /></button>
+        <div className="flex items-center gap-3">
+          {canDo('CANCEL_RECORD') && row.status !== CANCELLED && (
+            <button onClick={cancel} className="text-red-500 font-bold text-sm hover:underline">取消</button>
+          )}
+          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md" title="閉じる"><X className="w-5 h-5" /></button>
+        </div>
       </div>
       <div className="p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 text-sm">
         <section>
@@ -68,7 +81,7 @@ function LedgerDetail({ row, onClose }) {
           <Field label="対象区分">{row.targetCategory ? targetCategoryLabel(row.targetCategory) : ''}</Field>
           <Field label="対象">{targetLabel(row)}</Field>
           <Field label="スタッフ">{row.staffName && row.staffId ? `${row.staffName}（${row.staffId}）` : (row.staffName || row.staffId)}</Field>
-          <Field label="クライアント">{row.partnerName}</Field>
+          <Field label="クライアント">{workPlaceLabel(row.partnerName)}</Field>
           <Field label="費用負担先">{toJP(row.bearer)}</Field>
         </section>
         <section>
@@ -181,7 +194,7 @@ export default function CaseLedger() {
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
           <div><label className={labelCls}>発生日（から）</label><input type="date" value={filter.from} onChange={set('from')} className={inputCls} /></div>
           <div><label className={labelCls}>発生日（まで）</label><input type="date" value={filter.to} onChange={set('to')} className={inputCls} /></div>
-          <div><label className={labelCls}>ケースID</label><input value={filter.code} onChange={set('code')} placeholder="CAS-…" className={inputCls} /></div>
+          <div><label className={labelCls}>案件ID</label><input value={filter.code} onChange={set('code')} placeholder="CAS-…" className={inputCls} /></div>
           <div>
             <label className={labelCls}>費用種別</label>
             <select value={filter.expenseType} onChange={set('expenseType')} className={inputCls}>
@@ -223,7 +236,7 @@ export default function CaseLedger() {
         <table className="w-full text-left text-sm">
           <thead className="whitespace-nowrap">
             <tr className="bg-[#F8F9FA] border-b border-gray-200 text-xs font-bold text-gray-600 whitespace-nowrap">
-              <th className="py-2.5 px-3">ケースID</th>
+              <th className="py-2.5 px-3">案件ID</th>
               <th className="py-2.5 px-3">登録者</th>
               <th className="py-2.5 px-3">発生日</th>
               <th className="py-2.5 px-3">種別</th>
@@ -273,7 +286,7 @@ export default function CaseLedger() {
         </table>
       </div>
 
-      {selected && <LedgerDetail key={selected.id} row={selected} onClose={() => setSelectedId(null)} />}
+      {selected && <LedgerDetail key={selected.id} row={selected} onClose={() => setSelectedId(null)} onChanged={load} />}
     </div>
   );
 }

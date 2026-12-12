@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 import { rateLimit } from 'express-rate-limit';
 import User from '../models/User.js';
 import { verifyToken, requireRole } from '../middleware/auth.js';
-import { normalizeDuties } from '../utils/permissions.js';
+import { normalizeDuties, PAUSED_ROLES, PAUSED_ROLE_MESSAGE } from '../utils/permissions.js';
 
 
 const router = express.Router();
@@ -142,6 +142,10 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!isMatch) {
       console.warn(`[SECURITY ALERT] Failed login attempt: incorrect password for user "${username}" from IP: ${req.ip}`);
       return res.status(400).json({ error: 'ユーザー名またはパスワードが正しくありません' });
+    }
+
+    if (PAUSED_ROLES.includes(user.role)) {
+      return res.status(403).json({ error: PAUSED_ROLE_MESSAGE });
     }
 
     const token = jwt.sign(

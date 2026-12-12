@@ -7,6 +7,7 @@ import {
   CheckCircle2, Flame, Minus, ArrowRight, BarChart2, MapPin,
 } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { industryLabel } from '../../constants.js';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -225,7 +226,7 @@ function PartnerDrawer({ mode, partner, onClose, onSaved }) {
                 <p className="text-white font-semibold text-sm truncate">
                   {formData.partner_name || 'クライアント名を入力してください'}
                 </p>
-                <p className="text-blue-200 text-xs mt-0.5">{formData.industry || '業種未選択'}</p>
+                <p className="text-blue-200 text-xs mt-0.5">{industryLabel(formData.industry) || '業種未選択'}</p>
               </div>
               <div className="flex-shrink-0 flex flex-col items-end gap-1">
                 {priorityCfg && (
@@ -308,6 +309,9 @@ function PartnerDrawer({ mode, partner, onClose, onSaved }) {
                     }`}
                   >
                     <option value="">業種を選択してください</option>
+                    {formData.industry && !INDUSTRIES.includes(formData.industry) && (
+                      <option value={formData.industry}>{industryLabel(formData.industry)}</option>
+                    )}
                     {INDUSTRIES.map(ind => <option key={ind} value={ind}>{INDUSTRY_ICONS[ind]} {ind}</option>)}
                   </select>
                   <ChevronDown className="w-4 h-4 text-gray-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -719,8 +723,7 @@ export default function B2BDashboard() {
         <div className="absolute -bottom-10 right-24 w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 relative z-10">
           <div>
-            <p className="text-blue-200 text-xs font-semibold uppercase tracking-widest mb-1">クライアント管理</p>
-            <h2 className="text-2xl font-bold">B2B部門</h2>
+            <h2 className="text-2xl font-bold">クライアント管理</h2>
             <p className="text-blue-200 text-sm mt-1">クライアントの契約・収益状況を一元管理します。</p>
           </div>
           <button
@@ -841,7 +844,7 @@ export default function B2BDashboard() {
                             <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">{p.partner_name}</span>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-sm text-gray-600 whitespace-nowrap">{p.industry}</td>
+                        <td className="py-3.5 px-4 text-sm text-gray-600 whitespace-nowrap">{industryLabel(p.industry)}</td>
                         <td className="py-3.5 px-4 text-sm text-gray-500 whitespace-nowrap">{p.contact_name || <span className="text-gray-300">—</span>}</td>
                         <td className="py-3.5 px-4 text-sm text-gray-600 whitespace-nowrap">{formatDate(p.contract_start_date)}</td>
                         <td className="py-3.5 px-4 text-sm whitespace-nowrap">
@@ -925,7 +928,7 @@ export default function B2BDashboard() {
                   </div>
                   <div>
                     <h4 className="font-bold text-white">{viewPartner.partner_name}</h4>
-                    <p className="text-blue-200 text-xs mt-0.5">{viewPartner.industry}</p>
+                    <p className="text-blue-200 text-xs mt-0.5">{industryLabel(viewPartner.industry)}</p>
                     <span className={`inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${getStatusConfig(viewPartner.status).color}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${getStatusConfig(viewPartner.status).dot}`} />
                       {getStatusConfig(viewPartner.status).label}

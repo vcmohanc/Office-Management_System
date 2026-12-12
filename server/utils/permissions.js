@@ -9,6 +9,13 @@
 // account のユーザーは最初は両方の担当を持ち、管理者がユーザーごとに外せる（User.duties）。
 // hr は退職時の天引き欄だけを扱える。
 
+/**
+ * 一時的に使用を止めているロール（2026-12-12 決定：人事部門は一旦非表示）。
+ * ログインできず、今あるログインも次の操作で切れる。戻すときはここから外す。
+ */
+export const PAUSED_ROLES = ['hr'];
+export const PAUSED_ROLE_MESSAGE = '人事部門のアカウントは現在使用を停止しています';
+
 /** account が持てる担当 */
 export const DUTIES = {
   reviewer: '内容確認',

@@ -27,7 +27,7 @@ import {
   Wallet,
   X
 } from 'lucide-react';
-import { can } from '../../utils/permissions.js';
+import { can, HIDDEN_TABS } from '../../utils/permissions.js';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 
@@ -37,7 +37,7 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
 
   const allNavItems = [
     { name: 'Dashboard', label: 'ダッシュボード', icon: LayoutDashboard },
-    { name: 'B2B部門', label: 'B2B部門', icon: Briefcase },
+    { name: 'B2B部門', label: 'クライアント管理', icon: Briefcase },
     { 
       name: '経理部門', 
       label: '経理部門',
@@ -50,17 +50,19 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
         { name: 'Case Ledger', label: '立替一覧', icon: TableProperties, permission: 'VIEW_PROCESSING' }
       ]
     },
-    { 
-      name: '人事部門', 
+    {
+      name: '人事部門',
       label: '人事部門',
       icon: Users,
+      // 人事ダッシュボード・ビザ管理・退職は一旦非表示（HIDDEN_TABS）。押したらスタッフ一覧を開く
+      opens: 'Staff List',
       subItems: [
         { name: 'Staff Registration', label: 'スタッフ登録', icon: UserPlus },
         { name: 'Staff List', label: 'スタッフ一覧', icon: List },
         { name: 'Assign Work Place', label: '配属先', icon: MapPin },
         { name: 'Visa Management', label: 'ビザ管理', icon: Plane },
         { name: 'Resignation', label: '退職', icon: UserMinus }
-      ]
+      ].filter(subItem => !HIDDEN_TABS.includes(subItem.name))
     },
     { 
       name: 'Support User Management', 
@@ -75,7 +77,8 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
       icon: LifeBuoy,
       subItems: [
         { name: 'Staff Claim Request', label: 'スタッフ経費精算', icon: FileText, permission: 'CREATE_STAFF_CLAIM' },
-        { name: 'Case List', label: '案件一覧', icon: ClipboardList }
+        // 経理部門の「内容確認」（Case List）と同時に強調されないよう別の名前にする（画面は同じ CaseList）
+        { name: 'Claim List', label: '案件一覧', icon: ClipboardList, activeAlso: 'Case List' }
       ]
     },
     { name: 'Expense SetUp', label: '経費設定', icon: Wallet },
@@ -165,7 +168,7 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
                   )}
                   <button
                     onClick={() => {
-                      setActiveTab(item.name);
+                      setActiveTab(item.opens || item.name);
                       setMobileMenuOpen?.(false);
                     }}
                     className={`w-full flex items-center ${isCollapsed ? 'md:justify-center' : 'justify-between'} justify-between px-4 py-2.5 rounded-md transition-colors cursor-pointer ${
@@ -186,12 +189,13 @@ export default function Sidebar({ activeTab, setActiveTab, openMenus, toggleMenu
                     <div className={`mt-1 ml-4 pl-4 border-l border-gray-200 space-y-1 ${isCollapsed ? 'md:hidden' : ''}`}>
                       {item.subItems.filter(subItem => !subItem.permission || can(user, subItem.permission)).map(subItem => {
                         const SubIcon = subItem.icon;
-                        const isSubActive = activeTab === subItem.name;
+                        // サポート部門の画面からは 'Case List' で案件一覧を開くので、サポートの人にはそれも強調する
+                        const isSubActive = activeTab === subItem.name || (user?.role === 'support' && activeTab === subItem.activeAlso);
                         return (
                           <button
                             key={subItem.name}
                             onClick={() => {
-                              if (subItem.name === 'Case List') {
+                              if (subItem.name === 'Case List' || subItem.name === 'Claim List') {
                                 sessionStorage.setItem('caseListTab', 'Staff');
                               }
                               setActiveTab(subItem.name);

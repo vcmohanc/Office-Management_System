@@ -212,8 +212,8 @@ router.get('/account', verifyToken, requireRole('admin', 'account'), async (req,
         return {
           id: c._id,
           displayId: c.claim_id || c.case_id || (isClaim ? `CLM-${(c._id || '').toString().slice(-6).toUpperCase()}` : `CAS-${(c._id || '').toString().slice(-6).toUpperCase()}`),
-          staffName: c.full_name || c.staff_name || c.staffName || 'N/A',
-          expenseType: c.expense_type || c.expenseType || 'N/A',
+          staffName: [c.full_name, c.staff_name, c.staffName].find(v => v && v !== 'N/A') || '—',
+          expenseType: c.expense_type || c.expenseType || '—',
           amount: c.finalTotal || c.total_expense_amount || c.final_total_amount || 0,
           date: c.expense_period_start || c.createdAt,
           status: c.status || 'Pending',
@@ -331,10 +331,12 @@ router.get('/support', verifyToken, requireRole('admin', 'support'), async (req,
       claimQuery = { registered_by: { $in: usernames } };
     }
 
-    const [claims, employees] = await Promise.all([
+    const [allClaims, employees] = await Promise.all([
       Claim.find(claimQuery).sort({ createdAt: -1 }).lean(),
       Employee.find({}, { katakanaName: 1, romajiName: 1, department: 1, visaEndDate: 1, joinDate: 1 }).lean()
     ]);
+    // 件数・完了率・案件の状況には取消済みを数えない（最近のアクティビティには出す）
+    const claims = allClaims.filter(c => c.status !== 'CANCELLED');
 
     const completedStatuses = ['Completed', 'Paid', '完了', '支払済'];
     const pendingActionStatuses = ['Pending', 'Needs Edit', 'Returned', 'RETURNED_FOR_CORRECTION', '保留中 Correction'];
@@ -395,7 +397,7 @@ router.get('/support', verifyToken, requireRole('admin', 'support'), async (req,
       'Completed': 'bg-green-100 text-green-700',
       'Paid': 'bg-green-100 text-green-700',
     };
-    const recentActivity = claims.slice(0, 8).map(c => ({
+    const recentActivity = allClaims.slice(0, 8).map(c => ({
       id: c._id,
       staff: c.full_name || '不明',
       type: c.expense_type || '不明',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Calendar, User, FileText, CreditCard } from 'lucide-react';
+import { departmentsLabel } from '../../constants.js';
 
 export default function ResignationDetailModal({ isOpen, onClose, resignation }) {
   if (!isOpen || !resignation) return null;
@@ -52,7 +53,7 @@ export default function ResignationDetailModal({ isOpen, onClose, resignation })
             </div>
             <div>
               <h3 className="text-xl font-bold text-gray-800">{emp.romajiName || '不明'}</h3>
-              <p className="text-sm text-gray-500 font-medium mt-1">ID: #{emp._id?.slice(-6).toUpperCase()} • {emp.department || '部署未設定'}</p>
+              <p className="text-sm text-gray-500 font-medium mt-1">ID: #{emp._id?.slice(-6).toUpperCase()} • {departmentsLabel(emp.department) || '部署未設定'}</p>
             </div>
           </div>
 

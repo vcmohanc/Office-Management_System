@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
 import toast from 'react-hot-toast';
+import { industryLabel } from '../../constants.js';
 
 const ROLE_CONFIG = {
   admin:   { label: 'システム管理者', color: 'bg-purple-100 text-purple-800', dot: 'bg-purple-500', icon: Shield },
@@ -141,7 +142,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
     if (!q) return partners;
     return partners.filter(p => {
       const matchName = (p.partner_name || '').toLowerCase().includes(q);
-      const matchInd = (p.industry || '').toLowerCase().includes(q);
+      const matchInd = (p.industry || '').toLowerCase().includes(q) || industryLabel(p.industry).toLowerCase().includes(q);
       const matchBranches = Array.isArray(p.workplaceCategories) && p.workplaceCategories.some(b => b.toLowerCase().includes(q));
       return matchName || matchInd || matchBranches;
     });
@@ -774,7 +775,7 @@ export default function AdminUserList({ setActiveTab, filterRole, fromTab = 'Das
                                 </span>
                                 {partner.industry && (
                                   <span className="text-[10px] bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-medium shrink-0">
-                                    {partner.industry}
+                                    {industryLabel(partner.industry)}
                                   </span>
                                 )}
                               </div>

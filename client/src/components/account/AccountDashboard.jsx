@@ -350,7 +350,7 @@ export default function AccountDashboard({ setActiveTab }) {
                 <table className="w-full text-left">
                   <thead className="whitespace-nowrap">
                     <tr className="bg-gray-50 border-b border-gray-200">
-                      <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">ケースID</th>
+                      <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">案件ID</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">スタッフ名</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">費用種別</th>
                       <th className="px-4 py-2.5 text-xs font-bold text-gray-500 uppercase tracking-wide">回数</th>
@@ -518,7 +518,7 @@ export default function AccountDashboard({ setActiveTab }) {
               <table className="w-full text-left">
                 <thead className="whitespace-nowrap">
                   <tr className="bg-gray-50 border-b border-gray-100 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-                    <th className="px-4 py-3">ケースID</th>
+                    <th className="px-4 py-3">案件ID</th>
                     <th className="px-4 py-3">区分</th>
                     <th className="px-4 py-3">スタッフ名</th>
                     <th className="px-4 py-3">費用種別</th>

@@ -7,6 +7,7 @@ import {
   BellRing, EyeOff, UserPlus,
 } from 'lucide-react';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { industryLabel, departmentsLabel } from '../../constants.js';
 
 const AVATAR_COLORS = [
   'bg-blue-100 text-blue-700',
@@ -250,7 +251,7 @@ export default function HRDashboard({ setParentActiveTab }) {
       i + 1,
       emp.staffId ? emp.staffId.replace(/[#-]/g, '') : `STF${emp._id?.slice(-6).toUpperCase()}`,
       `"${emp.romajiName || emp.katakanaName || ''}"`,
-      `"${Array.isArray(emp.department) ? emp.department.join(', ') : emp.department || ''}"`,
+      `"${departmentsLabel(emp.department)}"`,
       `"${Array.isArray(emp.assignedWorkPlace) ? emp.assignedWorkPlace.filter(Boolean).join(', ') : ''}"`,
       emp.visaStatus || '',
       emp.visaEndDate ? new Date(emp.visaEndDate).toLocaleDateString() : '',
@@ -294,7 +295,7 @@ export default function HRDashboard({ setParentActiveTab }) {
           <td>${i+1}</td>
           <td>${esc(emp.staffId ? emp.staffId.replace(/[#-]/g,'') : 'STF'+emp._id?.slice(-6).toUpperCase())}</td>
           <td>${esc(emp.romajiName || emp.katakanaName)}</td>
-          <td>${esc(Array.isArray(emp.department) ? emp.department.join(', ') : emp.department)}</td>
+          <td>${esc(departmentsLabel(emp.department))}</td>
           <td>${esc((emp.assignedWorkPlace||[]).filter(Boolean).join(', '))}</td>
           <td>${esc(emp.visaStatus)}</td>
           <td>${emp.joinDate ? esc(new Date(emp.joinDate).toLocaleDateString()) : '—'}</td>
@@ -486,7 +487,7 @@ export default function HRDashboard({ setParentActiveTab }) {
         <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             <Link2 className="w-4 h-4 text-[#162D50] shrink-0" />
-            <h3 className="text-xs sm:text-sm font-bold text-[#162D50]">B2Bクライアント配置状況</h3>
+            <h3 className="text-xs sm:text-sm font-bold text-[#162D50]">クライアント配置状況</h3>
             <span className="text-[11px] sm:text-xs text-gray-400 font-normal">カードをクリックして絞り込み</span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-between sm:justify-end">
@@ -534,7 +535,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                 </span>
               </div>
               <p className="text-xl sm:text-2xl font-bold text-[#162D50]">{pc.staffCount}</p>
-              <p className="text-[11px] sm:text-xs text-gray-400 mt-1 truncate w-full">{pc.industry}</p>
+              <p className="text-[11px] sm:text-xs text-gray-400 mt-1 truncate w-full">{industryLabel(pc.industry)}</p>
               {pc.contract_end_date && (() => {
                 const d = Math.ceil((new Date(pc.contract_end_date) - Date.now()) / 86400000);
                 return d <= 60 && d >= 0 ? (
@@ -738,7 +739,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                         </div>
                       </td>
                       <td className="py-3 px-3 sm:px-4 text-gray-500 text-xs hidden lg:table-cell">
-                        {Array.isArray(emp.department) ? emp.department.join(', ') : emp.department || '—'}
+                        {departmentsLabel(emp.department) || '—'}
                       </td>
                       <td className="py-3 px-3 sm:px-4 hidden lg:table-cell">{getVisaCell(emp)}</td>
                       <td className="py-3 px-3 sm:px-4">{getStatusBadge(getEmpStatus(emp))}</td>
@@ -807,7 +808,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                   {[
                     { icon: <Hash className="w-3.5 h-3.5" />, label: 'スタッフID', value: viewStaff.staffId ? viewStaff.staffId.replace(/[#-]/g,'') : `STF${viewStaff._id?.slice(-6).toUpperCase()}` },
                     { icon: <Briefcase className="w-3.5 h-3.5" />, label: 'スタッフ種別', value: viewStaff.staffType || '—' },
-                    { icon: <Building className="w-3.5 h-3.5" />, label: '部署', value: Array.isArray(viewStaff.department) ? viewStaff.department.join(', ') : viewStaff.department || '—' },
+                    { icon: <Building className="w-3.5 h-3.5" />, label: '部署', value: departmentsLabel(viewStaff.department) || '—' },
                     { icon: <Calendar className="w-3.5 h-3.5" />, label: '入社日', value: viewStaff.joinDate ? new Date(viewStaff.joinDate).toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric' }) : '—' },
                     ...(viewStaff.phone ? [{ icon: <Phone className="w-3.5 h-3.5" />, label: '電話', value: viewStaff.phone }] : []),
                     ...(viewStaff.email ? [{ icon: <Mail className="w-3.5 h-3.5" />, label: 'メール', value: viewStaff.email }] : []),
@@ -866,7 +867,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                         </span>
                       </div>
                       {[
-                        { label: '業種', value: linkedPartner.industry },
+                        { label: '業種', value: industryLabel(linkedPartner.industry) },
                         { label: '担当者', value: linkedPartner.contact_name },
                         { label: 'メール', value: linkedPartner.contact_email, link: `mailto:${linkedPartner.contact_email}` },
                         { label: '電話', value: linkedPartner.contact_phone, link: `tel:${linkedPartner.contact_phone}` },
@@ -888,7 +889,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                         <MapPin className="w-3.5 h-3.5 text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">{workplace}</span>
                       </div>
-                      <p className="text-xs text-gray-400">B2Bマスタに一致するクライアントが見つかりませんでした。</p>
+                      <p className="text-xs text-gray-400">「クライアント管理」に一致するクライアントが見つかりませんでした。</p>
                     </div>
                   ) : (
                     <div className="p-4 flex items-center justify-between">
@@ -993,7 +994,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                     <option value="">配属先なし</option>
                     {partners.map(p => (
                       <option key={p._id} value={p.partner_name}>
-                        {p.partner_name} — {p.industry} ({b2bStatusLabel(p.status)})
+                        {p.partner_name} — {industryLabel(p.industry)} ({b2bStatusLabel(p.status)})
                       </option>
                     ))}
                   </select>
@@ -1005,7 +1006,7 @@ export default function HRDashboard({ setParentActiveTab }) {
                           <span className="font-semibold text-[#162D50]">{p.partner_name}</span>
                           <span className={`px-2 py-0.5 rounded-full font-medium text-xs ${B2B_STATUS_PILL[p.status]}`}>{b2bStatusLabel(p.status)}</span>
                         </div>
-                        {p.industry && <p className="text-gray-500 mt-1">業種: {p.industry}</p>}
+                        {p.industry && <p className="text-gray-500 mt-1">業種: {industryLabel(p.industry)}</p>}
                         {p.contact_name && <p className="text-gray-500">担当: {p.contact_name}</p>}
                       </div>
                     );

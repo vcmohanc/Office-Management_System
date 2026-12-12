@@ -64,6 +64,12 @@ export function planProcessing(advancer, bearer) {
   };
 }
 
+/** 案件・請求に保存する精算方法・回収方法（承認時に作る処理と同じ値） */
+export function plannedMethods(advancer, bearer) {
+  const plan = planProcessing(advancer, bearer);
+  return { settlement_method: plan.settlement, collection_method: plan.collection };
+}
+
 const monthOf = (d) => {
   if (!d) return '';
   const date = new Date(d);
@@ -160,7 +166,8 @@ export function deriveSourceStatus(items) {
   const active = (items || []).filter(i => i.status !== CANCELLED);
   if (!active.length) return null;
   if (active.every(i => i.status === 'DONE')) return 'Completed';
-  const progressed = active.some(i => !i.autoCompleted && (i.status === 'DONE' || i.status === 'IN_PROGRESS'));
+  // 保留中でも処理済み額があれば「処理が進んだ」に数える（保留で未処理に戻さない）
+  const progressed = active.some(i => !i.autoCompleted && (i.status === 'DONE' || i.status === 'IN_PROGRESS' || (Number(i.doneAmount) || 0) !== 0));
   return progressed ? 'Processing' : 'APPROVED_FOR_PAYMENT';
 }
 

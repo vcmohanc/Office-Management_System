@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { workPlaceLabel, industryLabel } from '../../constants.js';
 import { apiFetch } from '../../utils/apiFetch.js';
 import { 
   toJP, 
@@ -23,11 +24,12 @@ import {
   isFarmParty,
 } from '../../utils/expenseRules.js';
 import { getDirection, calculateInstallments } from '../../utils/paymentUtils.js';
-import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, FileText, ArrowLeft, Image, AlertTriangle, Building2 } from 'lucide-react';
+import { User, ChevronDown, Box, Calendar, UploadCloud, ArrowRight, Wallet, FileText, ArrowLeft, Image, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ExpenseTypeExtraFields from '../common/ExpenseTypeExtraFields.jsx';
 import CasePartyFields from '../common/CasePartyFields.jsx';
-import { resolveCaseParties, targetCategoryLabel } from '../../utils/caseParties.js';
+import { resolveCaseParties, targetCategoryLabel, clientPickerPlace } from '../../utils/caseParties.js';
+import ClientPicker from '../common/ClientPicker.jsx';
 import InstallmentRequestFields from '../common/InstallmentRequestFields.jsx';
 import { 
   lookupPostalRate, 
@@ -70,8 +72,8 @@ export default function NewCase() {
   const [staffInfo, setStaffInfo] = useState({ fullName: '', id: '', location: '', branchAndFarmName: '', visaステータス: '', visaAvailableTime: '', availableWorkPlaces: [] });
   const [partners, setPartners] = useState([]);
   const [partnerInfo, setPartnerInfo] = useState({ partnerId: '', partnerName: '', industry: '', status: '', contactName: '', contactEmail: '', contactPhone: '', website: '' });
-  const [partnerSearch, setPartnerSearch] = useState('');
-  const [showPartnerDropdown, setShowPartnerDropdown] = useState(false);
+  // 手でクライアントを外したときの配属先。同じ配属先の間は自動入力し直さない
+  const [clientManualFor, setClientManualFor] = useState(null);
   const [partnerAutoFilled, setPartnerAutoFilled] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [regions, setRegions] = useState([]);
@@ -167,7 +169,7 @@ export default function NewCase() {
     const hasFarm = cases.some(c => isFarmParty(c.advancerCategory) || isFarmParty(c.bearingParty));
     if (!hasFarm) {
       setPartnerInfo({ partnerId: '', partnerName: '', industry: '', status: '', contactName: '', contactEmail: '', contactPhone: '', website: '' });
-      setPartnerSearch('');
+      setClientManualFor(null);
       setPartnerAutoFilled(false);
     }
   }, [cases]);
@@ -176,6 +178,9 @@ export default function NewCase() {
     const branchName = staffInfo.branchAndFarmName;
     const hasFarm = cases.some(c => isFarmParty(c.advancerCategory) || isFarmParty(c.bearingParty));
     if (!hasFarm || !branchName || branchName === '配属先を選択' || partners.length === 0) return;
+    // 手で選んだクライアントは上書きしない。手で外したときは同じ配属先の間は入れ直さない
+    if (partnerInfo.partnerId && !partnerAutoFilled) return;
+    if (clientManualFor === branchName) return;
     const matched = partners
       .filter(p => Array.isArray(p.workplaceCategories) && p.workplaceCategories.includes(branchName))
       .sort((a, b) => {
@@ -186,10 +191,9 @@ export default function NewCase() {
     const match = matched[0];
     if (match) {
       setPartnerInfo({ partnerId: match._id, partnerName: match.partner_name, industry: match.industry || '', status: match.status || '', contactName: match.contact_name || '', contactEmail: match.contact_email || '', contactPhone: match.contact_phone || '', website: match.website || '', workplaceCategories: match.workplaceCategories || [], matchedCount: matched.length });
-      setPartnerSearch('');
       setPartnerAutoFilled(true);
     }
-  }, [staffInfo.branchAndFarmName, partners, cases]);
+  }, [staffInfo.branchAndFarmName, partners, cases, clientManualFor, partnerInfo.partnerId, partnerAutoFilled]);
 
   useEffect(() => {
     if (!staffInfo.id) {
@@ -245,6 +249,24 @@ export default function NewCase() {
   }, [cases[0]?.advancerName, cases[0]?.advancerCategory, cases[0]?.bearingParty]);
 
 
+
+  // 立替者・対象の欄でクライアントを選ぶ／外す
+  const selectClient = (p) => {
+    setClientManualFor(staffInfo.branchAndFarmName || '');
+    setPartnerAutoFilled(false);
+    if (!p) {
+      setPartnerInfo({ partnerId: '', partnerName: '', industry: '', status: '', contactName: '', contactEmail: '', contactPhone: '', website: '' });
+      return;
+    }
+    setPartnerInfo({ partnerId: p._id, partnerName: p.partner_name, industry: p.industry || '', status: p.status || '', contactName: p.contact_name || '', contactEmail: p.contact_email || '', contactPhone: p.contact_phone || '', website: p.website || '', workplaceCategories: p.workplaceCategories || [], matchedCount: 1 });
+  };
+
+  const clientProps = {
+    value: partnerInfo,
+    autoFilled: partnerAutoFilled,
+    workplace: staffInfo.branchAndFarmName,
+    onSelect: selectClient,
+  };
 
   const updateCase = (index, field, value) => {
     const newCases = [...cases];
@@ -425,7 +447,7 @@ export default function NewCase() {
     }
   };
 
-  // Defaults for 立替者（個人・農家）and 対象: staff and client chosen below, and the logged-in user
+  // Defaults for 立替者 and 対象: staff and client chosen below, and the logged-in user
   const loggedInUser = (() => {
     try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; }
   })();
@@ -471,9 +493,9 @@ export default function NewCase() {
         const payload = {
           case_type: isHost ? 'Host Company Case' : 'Office Case',
           isHostCompanyCase: isHost,
-          staff_name: staffInfo.fullName || "N/A",
-          staff_id: staffInfo.id || "N/A",
-          location: staffInfo.location || "N/A",
+          staff_name: staffInfo.fullName || "—",
+          staff_id: staffInfo.id || "—",
+          location: staffInfo.location || "—",
           branch_farm_name: staffInfo.branchAndFarmName || "",
           partner_id: partnerInfo.partnerId || '',
           partner_name: partnerInfo.partnerName || '',
@@ -570,7 +592,7 @@ export default function NewCase() {
       }]);
       setStaffInfo({ fullName: '', id: '', location: '' });
       setPartnerInfo({ partnerId: '', partnerName: '', industry: '', status: '', contactName: '', contactEmail: '', contactPhone: '', website: '' });
-      setPartnerSearch('');
+      setClientManualFor(null);
       setPartnerAutoFilled(false);
       setUnsettledBalance(0);
       setCollectionStartMonth('');
@@ -586,24 +608,24 @@ export default function NewCase() {
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">差出人</label>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">送り元</label>
               <SearchableRegionSelect
                 id={`sender-select-${index}`}
                 value={caseItem.sender || ''}
                 onChange={(val) => updateCase(index, 'sender', val)}
-                placeholder="差出人を選択・入力"
+                placeholder="送り元を選択・入力"
                 regions={regions}
                 japaneseRegions={japaneseRegions}
                 nameField="name1"
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">受取人</label>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">送り先</label>
               <SearchableRegionSelect
                 id={`recipient-select-${index}`}
                 value={caseItem.recipient || ''}
                 onChange={(val) => updateCase(index, 'recipient', val)}
-                placeholder="受取人を選択・入力"
+                placeholder="送り先を選択・入力"
                 regions={regions}
                 japaneseRegions={japaneseRegions}
                 nameField="name2"
@@ -648,40 +670,8 @@ export default function NewCase() {
             </div>
           </div>
         );
-      case 'Waiting Dormitory Fee':
-        return (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">寮名</label>
-              <input type="text" value={caseItem.dormitoryName || ''} onChange={(e) => updateCase(index, 'dormitoryName', e.target.value)} placeholder="名前を入力" className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm" />
-            </div>
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用開始日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.dormitoryStartDate || ''} onChange={(e) => updateCase(index, 'dormitoryStartDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-            <div className="sm:col-span-2 md:col-span-1">
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用終了日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.dormitoryEndDate || ''} onChange={(e) => updateCase(index, 'dormitoryEndDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-          </div>
-        );
-      case 'Hospital/ Drugs Expenses':
-        return (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">診察料</label>
-              <input type="number" value={caseItem.consultationFee || 0} onChange={(e) => updateCase(index, 'consultationFee', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-            </div>
-            <div className="sm:col-span-2 md:col-span-1">
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">薬代</label>
-              <input type="number" value={caseItem.medicineCost || 0} onChange={(e) => updateCase(index, 'medicineCost', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-            </div>
-          </div>
-        );
+      // 待機寮費は追加の入力欄なし（2026-12-13 社内決定。寮名・利用開始日・利用終了日は出さない）
+      // 病院代は追加の入力欄なし（2026-12-13 社内決定。診察代・薬代は出さない）
       case 'Equipment / Consumable Items':
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
@@ -699,17 +689,7 @@ export default function NewCase() {
             </div>
           </div>
         );
-      case 'Wifi':
-        return (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6 sm:mb-8 bg-blue-50/70 p-4 sm:p-6 rounded-lg border border-blue-100">
-            <div>
-              <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">利用開始日</label>
-              <div className="relative">
-                <input type="date" value={caseItem.wifiStartDate || ''} onChange={(e) => updateCase(index, 'wifiStartDate', e.target.value)} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-600 text-sm" />
-              </div>
-            </div>
-          </div>
-        );
+      // WIFI は追加の入力欄なし（2026-12-13 社内決定。利用開始日は出さない）
       case 'others':
       case 'Others':
       case 'その他':
@@ -806,6 +786,7 @@ export default function NewCase() {
                   onChange={updateCase}
                   ctx={partyCtx}
                   partners={partners}
+                  client={clientProps}
                   advancerSelect={(
                     <div>
                       <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者区分 <span className="text-red-500">*</span></label>
@@ -842,6 +823,12 @@ export default function NewCase() {
                       <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
                     </div>
                   </div>
+                  {clientPickerPlace(caseItem, partyCtx) === 'bearer' && (
+                    <div>
+                      <label htmlFor={`bearer-client-${index}`} className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">費用負担先のクライアント</label>
+                      <ClientPicker id={`bearer-client-${index}`} partners={partners} {...clientProps} />
+                    </div>
+                  )}
                 </div>
 
                 {/* ⑤ 金額・発生日・種別ごとの項目 */}
@@ -1015,7 +1002,7 @@ export default function NewCase() {
                         <select value={staffInfo.branchAndFarmName} onChange={e => setStaffInfo({...staffInfo, branchAndFarmName: e.target.value})} className="w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md appearance-none focus:outline-none focus:ring-1 focus:ring-[#162D50] text-gray-700 text-sm">
                           <option value="">配属先を選択</option>
                           {staffInfo.availableWorkPlaces?.map((wp, idx) => (
-                            <option key={idx} value={wp}>{wp}</option>
+                            <option key={idx} value={wp}>{workPlaceLabel(wp)}</option>
                           ))}
                         </select>
                         <ChevronDown className="w-4 h-4 absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 pointer-events-none" />
@@ -1024,145 +1011,6 @@ export default function NewCase() {
                   </div>
                 </div>
               </div>
-            );
-          })()}
-
-          {/* クライアント Section */}
-          {cases.some(c => isFarmParty(c.advancerCategory) || isFarmParty(c.bearingParty)) && (() => {
-            const currentWorkplace = staffInfo.branchAndFarmName;
-            const workplaceMatched = currentWorkplace
-              ? partners.filter(p => Array.isArray(p.workplaceCategories) && p.workplaceCategories.includes(currentWorkplace))
-              : [];
-            const workplaceMatchedIds = new Set(workplaceMatched.map(p => p._id));
-            const searchLower = partnerSearch.toLowerCase();
-            const matchSearch = (p) => !partnerSearch || p.partner_name.toLowerCase().includes(searchLower) || (p.industry || '').toLowerCase().includes(searchLower);
-            const filteredPartners = [
-              ...workplaceMatched.filter(matchSearch),
-              ...partners.filter(p => !workplaceMatchedIds.has(p._id) && matchSearch(p)),
-            ];
-            return (
-            <div className="bg-white border border-gray-200 rounded-lg mb-6 sm:mb-8 shadow-xs">
-              <div className="p-4 sm:p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2 text-[#162D50] font-bold text-base sm:text-lg">
-                    <Building2 className="w-4 h-4 shrink-0" />
-                    クライアント
-                    {partnerAutoFilled && (
-                      <span className="text-xs font-normal bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">配属先より自動入力</span>
-                    )}
-                  </div>
-                  {partnerInfo.partnerId && (
-                    <button
-                      type="button"
-                      onClick={() => { setPartnerInfo({ partnerId: '', partnerName: '', industry: '', status: '', contactName: '', contactEmail: '', contactPhone: '', website: '' }); setPartnerSearch(''); setPartnerAutoFilled(false); }}
-                      className="text-xs text-red-500 hover:text-red-700 font-medium transition-colors"
-                    >
-                      クリア
-                    </button>
-                  )}
-                </div>
-                {workplaceMatched.length > 0 && !partnerInfo.partnerId && (
-                  <div className="flex items-center gap-2 mb-3 p-2.5 bg-blue-50 border border-blue-100 rounded-md">
-                    <span className="text-blue-500 text-sm">🔗</span>
-                    <p className="text-xs text-blue-700 font-medium">
-                      「{currentWorkplace}」に対応するクライアントが{workplaceMatched.length}社見つかりました
-                    </p>
-                  </div>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                  <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">
-                      クライアント<span className="text-gray-400 font-normal ml-1">（任意）</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={partnerInfo.partnerName || partnerSearch}
-                        placeholder="クライアントを検索・入力"
-                        onFocus={() => { if (partnerInfo.partnerId) return; setShowPartnerDropdown(true); }}
-                        onChange={e => {
-                          setPartnerSearch(e.target.value);
-                          setPartnerInfo({ partnerId: '', partnerName: '', industry: '', status: '', contactName: '', contactEmail: '', contactPhone: '', website: '' });
-                          setPartnerAutoFilled(false);
-                          setShowPartnerDropdown(true);
-                        }}
-                        onBlur={() => setTimeout(() => setShowPartnerDropdown(false), 150)}
-                        readOnly={!!partnerInfo.partnerId}
-                        className={`w-full px-3 sm:px-4 py-2 border rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm ${partnerInfo.partnerId ? (partnerAutoFilled ? 'bg-blue-50 border-blue-200 text-gray-700 cursor-default' : 'bg-gray-50 border-gray-300 text-gray-700 cursor-default') : 'border-gray-300 text-gray-700'}`}
-                      />
-                      {showPartnerDropdown && !partnerInfo.partnerId && (
-                        <div className="absolute z-20 w-full bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-60 overflow-y-auto">
-                          {workplaceMatched.length > 0 && !partnerSearch && (
-                            <div className="px-3 py-1.5 bg-blue-50 border-b border-blue-100 text-xs text-blue-600 font-semibold">配属先マッチ ({workplaceMatched.length}社)</div>
-                          )}
-                          {filteredPartners.length === 0 ? (
-                            <div className="px-4 py-3 text-sm text-gray-400">クライアントが見つかりません</div>
-                          ) : filteredPartners.map(p => {
-                            const isMatch = workplaceMatchedIds.has(p._id);
-                            return (
-                              <button
-                                key={p._id}
-                                type="button"
-                                onMouseDown={() => {
-                                  setPartnerInfo({ partnerId: p._id, partnerName: p.partner_name, industry: p.industry || '', status: p.status || '', contactName: p.contact_name || '', contactEmail: p.contact_email || '', contactPhone: p.contact_phone || '', website: p.website || '', workplaceCategories: p.workplaceCategories || [], matchedCount: 1 });
-                                  setPartnerSearch('');
-                                  setPartnerAutoFilled(false);
-                                  setShowPartnerDropdown(false);
-                                }}
-                                className={`w-full text-left px-4 py-2.5 border-b border-gray-100 last:border-0 transition-colors ${isMatch ? 'hover:bg-blue-50 bg-blue-50/40' : 'hover:bg-indigo-50'}`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <p className="text-sm font-medium text-gray-800">{p.partner_name}</p>
-                                  {isMatch && <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold shrink-0 ml-2">配属先マッチ</span>}
-                                </div>
-                                <p className="text-xs text-gray-400 mt-0.5">{p.industry} · <span className={p.status === 'Active' ? 'text-green-600' : p.status === 'Expiring Soon' ? 'text-orange-600' : 'text-gray-400'}>{p.status}</span></p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {partnerInfo.partnerId ? (
-                    <div className={`border rounded-md p-3 sm:p-4 flex flex-col gap-2 ${partnerAutoFilled ? 'bg-blue-50 border-blue-100' : 'bg-indigo-50 border-indigo-100'}`}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-xs font-bold text-[#162D50]">クライアント詳細</span>
-                        <div className="flex items-center gap-1.5">
-                          {partnerAutoFilled && partnerInfo.matchedCount > 1 && (
-                            <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold">{partnerInfo.matchedCount}社マッチ中</span>
-                          )}
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                            partnerInfo.status === 'Active' ? 'bg-green-100 text-green-700' :
-                            partnerInfo.status === 'Pending' ? 'bg-yellow-100 text-yellow-700' :
-                            partnerInfo.status === 'Expiring Soon' ? 'bg-orange-100 text-orange-700' :
-                            'bg-gray-100 text-gray-600'
-                          }`}>{({ Active: 'アクティブ', Pending: '保留中', 'Expiring Soon': '期限切れ間近', Terminated: '終了済み' })[partnerInfo.status] || partnerInfo.status}</span>
-                        </div>
-                      </div>
-                      {partnerInfo.industry && <div className="flex items-center gap-2"><span className="text-xs text-gray-500 w-14 shrink-0">業種</span><span className="text-xs font-medium text-gray-700">{partnerInfo.industry}</span></div>}
-                      {partnerInfo.contactName && <div className="flex items-center gap-2"><span className="text-xs text-gray-500 w-14 shrink-0">担当者</span><span className="text-xs font-medium text-gray-700">{partnerInfo.contactName}</span></div>}
-                      {partnerInfo.contactEmail && <div className="flex items-center gap-2"><span className="text-xs text-gray-500 w-14 shrink-0">メール</span><a href={`mailto:${partnerInfo.contactEmail}`} className="text-xs text-blue-600 hover:underline truncate">{partnerInfo.contactEmail}</a></div>}
-                      {partnerInfo.contactPhone && <div className="flex items-center gap-2"><span className="text-xs text-gray-500 w-14 shrink-0">電話</span><span className="text-xs font-medium text-gray-700">{partnerInfo.contactPhone}</span></div>}
-                      {partnerInfo.website && <div className="flex items-center gap-2"><span className="text-xs text-gray-500 w-14 shrink-0">サイト</span><a href={partnerInfo.website} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline truncate">{partnerInfo.website}</a></div>}
-                      {partnerAutoFilled && partnerInfo.matchedCount > 1 && (
-                        <div className="mt-1 pt-2 border-t border-blue-100">
-                          <p className="text-xs text-blue-600">他のクライアントを選ぶには「クリア」してドロップダウンを開いてください</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="hidden sm:flex flex-col items-center justify-center border border-dashed border-gray-200 rounded-md p-4 gap-2">
-                      <span className="text-2xl">🏢</span>
-                      <p className="text-sm text-gray-400 text-center">
-                        {currentWorkplace && workplaceMatched.length === 0
-                          ? 'この配属先に対応するクライアントがいません'
-                          : 'クライアントを選択すると詳細が表示されます'}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
             );
           })()}
 
@@ -1186,6 +1034,7 @@ export default function NewCase() {
                 className="w-full sm:w-auto justify-center flex items-center px-5 py-2.5 border border-[#162D50] text-[#162D50] rounded-md font-bold text-sm hover:bg-gray-50 transition-colors cursor-pointer">
                 + 案件を追加
               </button>
+              <p className="text-xs text-gray-500 mt-2">同じスタッフ・クライアントの別の経費を追加します。ほかのスタッフ・クライアントの分は、送信したあと新しく登録してください。</p>
             </div>
           </div>
 
@@ -1361,6 +1210,7 @@ export default function NewCase() {
           </div>
 
           <InstallmentRequestFields
+            total={totalExpense金額}
             requested={installmentRequested}
             memo={installmentMemo}
             onRequestedChange={setInstallmentRequested}
@@ -1420,21 +1270,61 @@ export default function NewCase() {
                   <div className="space-y-3 text-xs sm:text-sm">
                     <div className="flex justify-between items-center py-1 border-b border-gray-50 sm:border-0">
                       <span className="text-gray-500">スタッフ名</span>
-                      <span className="font-bold text-[#162D50]">{staffInfo.fullName || "N/A"}</span>
+                      <span className="font-bold text-[#162D50]">{staffInfo.fullName || "—"}</span>
                     </div>
                     <div className="flex justify-between items-center py-1">
                       <span className="text-gray-500">スタッフID</span>
-                      <span className="font-bold text-[#162D50]">{staffInfo.id || "N/A"}</span>
+                      <span className="font-bold text-[#162D50]">{staffInfo.id || "—"}</span>
                     </div>
                     {staffInfo.branchAndFarmName && (
                       <div className="flex justify-between items-center py-1 border-t border-gray-50 sm:border-0">
                         <span className="text-gray-500">配属先</span>
-                        <span className="font-bold text-[#162D50]">{staffInfo.branchAndFarmName}</span>
+                        <span className="font-bold text-[#162D50]">{workPlaceLabel(staffInfo.branchAndFarmName)}</span>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
+
+              {partnerInfo.partnerId && (
+                <div>
+                  <h4 className="text-[#162D50] font-bold text-sm sm:text-base mb-3">クライアント情報</h4>
+                  <div className="bg-white border border-gray-200 rounded-lg p-4 sm:p-6">
+                    <div className="space-y-3 text-xs sm:text-sm">
+                      {partnerInfo.partnerName && (
+                        <div className="flex justify-between items-center gap-4 py-1">
+                          <span className="text-gray-500 shrink-0">クライアント</span>
+                          <span className="font-bold text-[#162D50] text-right break-all">{partnerInfo.partnerName}</span>
+                        </div>
+                      )}
+                      {partnerInfo.industry && (
+                        <div className="flex justify-between items-center gap-4 py-1">
+                          <span className="text-gray-500 shrink-0">業種</span>
+                          <span className="font-bold text-[#162D50] text-right break-all">{industryLabel(partnerInfo.industry)}</span>
+                        </div>
+                      )}
+                      {partnerInfo.contactName && (
+                        <div className="flex justify-between items-center gap-4 py-1">
+                          <span className="text-gray-500 shrink-0">担当者</span>
+                          <span className="font-bold text-[#162D50] text-right break-all">{partnerInfo.contactName}</span>
+                        </div>
+                      )}
+                      {partnerInfo.contactEmail && (
+                        <div className="flex justify-between items-center gap-4 py-1">
+                          <span className="text-gray-500 shrink-0">メール</span>
+                          <span className="font-bold text-[#162D50] text-right break-all">{partnerInfo.contactEmail}</span>
+                        </div>
+                      )}
+                      {partnerInfo.contactPhone && (
+                        <div className="flex justify-between items-center gap-4 py-1">
+                          <span className="text-gray-500 shrink-0">電話</span>
+                          <span className="font-bold text-[#162D50] text-right break-all">{partnerInfo.contactPhone}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
               
               <div>
                 <h4 className="text-[#162D50] font-bold text-sm sm:text-base mb-3">経費詳細</h4>
@@ -1444,7 +1334,7 @@ export default function NewCase() {
                       <div className="space-y-2 text-xs sm:text-sm">
                         <div className="flex justify-between items-center">
                           <span className="text-gray-500">費用種別 #{i+1}</span>
-                          <span className="font-bold text-[#162D50]">{c.expenseType}</span>
+                          <span className="font-bold text-[#162D50]">{toJP(options.ExpenseType.find(o => o.value === c.expenseType)?.label || c.expenseType)}</span>
                         </div>
                         {(() => {
                           const amounts = amountsFor(c);
@@ -1521,8 +1411,8 @@ export default function NewCase() {
                     精算・回収の方法と時期は、登録後に経理部が処理一覧で決めます。
                   </p>
                   <div className="flex justify-between items-center">
-                    <span className="text-blue-200">分割希望</span>
-                    <span className="font-medium">{installmentRequested ? 'あり' : 'なし'}</span>
+                    <span className="text-blue-200">一括・分割</span>
+                    <span className="font-medium">{installmentRequested ? '分割を希望' : '一括'}</span>
                   </div>
                   {installmentRequested && installmentMemo && (
                     <p className="text-blue-100 text-xs leading-relaxed whitespace-pre-wrap">{installmentMemo}</p>

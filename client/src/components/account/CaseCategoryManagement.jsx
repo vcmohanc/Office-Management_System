@@ -1423,7 +1423,7 @@ export default function CaseCategoryManagement() {
                         郵送費上限を適用する
                       </label>
                       <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                        区間別の上限を適用します。処理金額は「実費」と「上限」の低いほうになります（上限を超えても登録は止めません）。
+                        区間別の上限を目安として表示します。上限を超えたときは警告を出しますが、処理金額は入力した金額のままです（登録は止めません）。
                       </p>
                     </div>
                   </div>

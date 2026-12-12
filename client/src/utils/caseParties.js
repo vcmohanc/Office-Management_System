@@ -52,3 +52,15 @@ export function resolveCaseParties(caseItem, ctx = {}) {
     targetAuto,
   };
 }
+
+/**
+ * クライアントを選ぶ欄をどこに出すか。
+ * 立替者・対象がクライアントならその欄（'party'）、費用負担先だけがクライアントなら費用負担先の隣（'bearer'）、
+ * クライアントが関わらなければ出さない（null）。
+ */
+export function clientPickerPlace(caseItem, ctx = {}) {
+  const parties = resolveCaseParties(caseItem, ctx);
+  if ((parties.payerAuto && parties.payerKind === 'FARM') || (parties.targetAuto && parties.targetCategory === 'farm')) return 'party';
+  if (classifyParty(caseItem.bearingParty) === 'FARM') return 'bearer';
+  return null;
+}

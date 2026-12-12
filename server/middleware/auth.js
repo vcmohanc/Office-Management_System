@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { PAUSED_ROLES, PAUSED_ROLE_MESSAGE } from '../utils/permissions.js';
 
 if (!process.env.JWT_SECRET) {
   throw new Error('FATAL: JWT_SECRET environment variable is not set. Server will not start.');
@@ -12,9 +13,12 @@ export const verifyToken = async (req, res, next) => {
 
   try {
     const verified = jwt.verify(token.replace('Bearer ', ''), process.env.JWT_SECRET);
-    const user = await User.findById(verified.id).select('tokenVersion duties').lean();
+    const user = await User.findById(verified.id).select('tokenVersion duties role').lean();
     if (!user || (user.tokenVersion ?? 0) !== (verified.tokenVersion ?? 0)) {
       return res.status(401).json({ error: 'セッションが無効になりました。再度ログインしてください' });
+    }
+    if (PAUSED_ROLES.includes(user.role)) {
+      return res.status(401).json({ error: PAUSED_ROLE_MESSAGE });
     }
     // 担当（内容確認・給与処理）は DB の今の値を使う。管理者が変えたら次の操作から効く
     req.user = { ...verified, duties: user.duties || {} };
@@ -49,9 +53,12 @@ export const verifyFileToken = async (req, res, next) => {
 
   try {
     const verified = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(verified.id).select('tokenVersion').lean();
+    const user = await User.findById(verified.id).select('tokenVersion role').lean();
     if (!user || (user.tokenVersion ?? 0) !== (verified.tokenVersion ?? 0)) {
       return res.status(401).json({ error: 'セッションが無効になりました。再度ログインしてください' });
+    }
+    if (PAUSED_ROLES.includes(user.role)) {
+      return res.status(401).json({ error: PAUSED_ROLE_MESSAGE });
     }
     req.user = verified;
     next();

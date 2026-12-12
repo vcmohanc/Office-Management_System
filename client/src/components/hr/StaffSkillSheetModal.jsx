@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Printer, Download, User } from 'lucide-react';
+import { departmentsLabel } from '../../constants.js';
 
 export default function StaffSkillSheetModal({ employee, onClose }) {
   if (!employee) return null;
@@ -62,7 +63,7 @@ export default function StaffSkillSheetModal({ employee, onClose }) {
               </div>
             </div>
             <div className="text-left md:text-right text-sm">
-              <div className="mb-1"><span className="font-semibold uppercase mr-1">部署:</span> {Array.isArray(employee.department) ? employee.department.join(', ') : (employee.department || '—')}</div>
+              <div className="mb-1"><span className="font-semibold uppercase mr-1">部署:</span> {departmentsLabel(employee.department) || '—'}</div>
               <div className="mb-1"><span className="font-semibold uppercase mr-1">入社日:</span> {formatDate(employee.joinDate)}</div>
               <div className="mb-1"><span className="font-semibold uppercase mr-1">国籍:</span> {employee.nationality || '—'}</div>
               <div><span className="font-semibold uppercase mr-1">性別:</span> {employee.gender || '—'}</div>

@@ -62,6 +62,8 @@ export async function writeAudit({ kind, id, code = '', sourceId, action, req, a
 
 const AMOUNT_KEYS = ['expense_amount', 'actual_amount', 'limit_amount', 'total_expense', 'total_expense_amount', 'final_total_amount', 'monthly_deduction'];
 const ATTACHMENT_KEYS = ['receipts', 'bill_receipt_url', 'attachments'];
+// 通知・既読などの画面用の値は操作履歴に残さない（詳細を開くだけで「編集」が増えないように）
+const NOT_AUDITED_KEYS = ['hasAccountNotification', 'hasSupportNotification', 'supportUpdatedFields', 'clearSupportUpdatedFields', 'messages', 'updatedAt'];
 
 const fileList = (doc) => {
   const files = new Set();
@@ -88,7 +90,7 @@ export async function auditRecordEdit({ kind, beforeDoc, afterDoc, changedKeys, 
   if (added.length) await writeAudit({ kind, id, code, action: 'ATTACHMENT_ADD', req, after: { files: added } });
   if (removed.length) await writeAudit({ kind, id, code, action: 'ATTACHMENT_REMOVE', req, before: { files: removed } });
 
-  const otherKeys = changedKeys.filter(k => !AMOUNT_KEYS.includes(k) && !ATTACHMENT_KEYS.includes(k));
+  const otherKeys = changedKeys.filter(k => !AMOUNT_KEYS.includes(k) && !ATTACHMENT_KEYS.includes(k) && !NOT_AUDITED_KEYS.includes(k));
   const otherDiff = diffFields(beforeDoc, afterDoc, otherKeys);
   if (otherDiff.keys.length) {
     await writeAudit({ kind, id, code, action: 'UPDATE', req, before: otherDiff.before, after: otherDiff.after });

@@ -4,6 +4,7 @@ import JapaneseRegionManagement from './JapaneseRegionManagement.jsx';
 import PostageRateMatrix from './PostageRateMatrix.jsx';
 import TravelRateMatrix from './TravelRateMatrix.jsx';
 import CaseCategoryManagement from './CaseCategoryManagement.jsx';
+import InstallmentThresholdSetting from './InstallmentThresholdSetting.jsx';
 import { loadRegions, saveRegions } from '../../utils/regionHelper.js';
 import { apiFetch } from '../../utils/apiFetch.js';
 import { putJson } from '../../utils/putJson.js';
@@ -82,7 +83,7 @@ export default function ExpenseSetup() {
     <div className="flex flex-col h-full bg-[#F8F9FA]" translate="no">
       
       {/* Top Tabs */}
-      <div className="flex space-x-2 mb-6 overflow-x-auto pb-1">
+      <div className="flex shrink-0 space-x-2 mb-6 overflow-x-auto pb-1">
         <button
           type="button"
           onClick={() => handleTabChange('postal')}
@@ -160,6 +161,7 @@ export default function ExpenseSetup() {
 
       {visitedTabs.has('categories') && (
         <div className={`flex-col flex-1 ${activeTab === 'categories' ? 'flex' : 'hidden'}`}>
+          <InstallmentThresholdSetting />
           <CaseCategoryManagement />
         </div>
       )}

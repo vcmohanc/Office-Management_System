@@ -4,6 +4,7 @@ import StaffSkillSheetModal from './StaffSkillSheetModal';
 import StaffEditModal from './StaffEditModal';
 import OnboardingActionModal from './OnboardingActionModal';
 import { apiFetch } from '../../utils/apiFetch.js';
+import { onboardingStatusLabel, departmentsLabel } from '../../constants.js';
 
 
 export default function StaffList({ setActiveTab }) {
@@ -82,7 +83,7 @@ export default function StaffList({ setActiveTab }) {
         className: 'bg-[#E30A17] text-white hover:bg-red-700 relative group',
         onClick: () => setActionModalStaff(employee),
         badge: pendingItems.length,
-        tooltip: pendingItems.join(', ')
+        tooltip: pendingItems.map(onboardingStatusLabel).join('、')
       };
     }
     
@@ -246,7 +247,7 @@ export default function StaffList({ setActiveTab }) {
                     <td className="py-4 px-6 text-gray-600 font-medium">{index + 1}</td>
                     <td className="py-4 px-6 font-medium text-[#162D50]">{employee.staffId ? employee.staffId.replace(/[#-]/g, '') : `STF${employee._id.slice(-6).toUpperCase()}`}</td>
                     <td className="py-4 px-6 font-bold text-gray-900">{employee.romajiName || employee.katakanaName}</td>
-                    <td className="py-4 px-6 text-gray-600">{Array.isArray(employee.department) ? employee.department.join(', ') : employee.department}</td>
+                    <td className="py-4 px-6 text-gray-600">{departmentsLabel(employee.department) || '—'}</td>
                     <td className="py-4 px-6 text-gray-600">
                       {employee.joinDate ? new Date(employee.joinDate).toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
                     </td>
@@ -257,9 +258,7 @@ export default function StaffList({ setActiveTab }) {
                         employee.onboardingStatus?.includes('Verification') ? 'bg-yellow-100 text-yellow-700' :
                         'bg-gray-100 text-gray-700'
                       }`}>
-                        {employee.onboardingStatus === 'Active' ? 'アクティブ' : 
-                         employee.onboardingStatus === 'Completed' ? '完了' : 
-                         (employee.onboardingStatus || 'アクティブ')}
+                        {onboardingStatusLabel(employee.onboardingStatus) || 'アクティブ'}
                       </span>
                     </td>
                     <td className="py-4 px-6 text-right">

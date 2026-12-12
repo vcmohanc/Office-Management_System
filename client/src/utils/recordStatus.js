@@ -95,7 +95,39 @@ const AUDIT_FIELD_LABELS = {
   collectibleInFinalPay: '最終給与で回収できるか',
   uncollectibleAmount: '回収できない金額',
   uncollectedAction: '未回収のときの対応',
-  uncollectedNote: '対応のメモ'
+  uncollectedNote: '対応のメモ',
+  // 案件・請求の項目
+  settlement_method: '精算方法',
+  collection_method: '回収方法',
+  type_details: '種別ごとの項目',
+  additional_fields: '追加項目',
+  installment_requested: '分割希望',
+  installment_memo: '分割のメモ',
+  expense_period_start: '期間（開始）',
+  expense_period_end: '期間（終了）',
+  sender: '送り元',
+  recipient: '送り先',
+  departure: '出発地',
+  destination: '目的地',
+  transport_method: '交通手段',
+  payroll_month: '給与月',
+  settlement_note: '精算メモ',
+  month: '対象月',
+  // 種別ごとの項目（expenseRules.js の TYPE_DETAIL_LABELS と同じ）
+  dateUsed: '利用日',
+  transportMethod: '交通手段',
+  dormitoryName: '寮名',
+  dormitoryStartDate: '利用開始日',
+  dormitoryEndDate: '利用終了日',
+  consultationDate: '診察日',
+  consultationFee: '診察代',
+  medicineCost: '薬代',
+  itemName: '備品名',
+  quantity: '数量',
+  purchaseDate: '購入日',
+  damageReason: '破損・故障の理由',
+  hostCompany: 'クライアント',
+  wifiStartDate: 'WIFI利用開始日'
 };
 
 export const getAuditFieldLabel = (key) => AUDIT_FIELD_LABELS[key] || key;

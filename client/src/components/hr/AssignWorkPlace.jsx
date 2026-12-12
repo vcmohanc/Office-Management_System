@@ -8,7 +8,7 @@ import {
   AlertCircle, FileText, Clock, ArrowRight
 } from 'lucide-react';
 
-import { WORK_PLACES, OFFICE_DEPARTMENTS, ALL_DEPARTMENTS } from '../../constants';
+import { WORK_PLACES, OFFICE_DEPARTMENTS, ALL_DEPARTMENTS, industryLabel, onboardingStatusLabel, departmentLabel } from '../../constants';
 
 const getIconForWorkPlace = (wp) => {
   switch (wp) {
@@ -276,17 +276,7 @@ export default function AssignWorkPlace() {
     return map[wp] || wp;
   };
 
-  const translateDepartment = (dept) => {
-    const map = {
-      'Management': '経営', 'Administration': '総務', 'Accounting & Finance': '経理・財務',
-      'HR / Recruitment': '人事・採用', 'Sales': '営業', 'Marketing': 'マーケティング',
-      'IT / Technical': 'IT・技術', 'Customer Support': 'カスタマーサポート',
-      'Purchasing / Procurement': '購買・調達', 'Operations': 'オペレーション',
-      'Service': 'サービス', 'Farm Operations': '農場運営',
-      'Audit & Compliance': '監査・コンプライアンス', 'Taxation': '税務', 'Payroll': '給与計算', 'HR': '人事',
-    };
-    return map[dept] || dept;
-  };
+  const translateDepartment = (dept) => departmentLabel(dept);
 
   const translateOfficeLocation = (loc) => {
     const map = {
@@ -310,13 +300,7 @@ export default function AssignWorkPlace() {
     return map[t] || t;
   };
 
-  const translateOnboardingStatus = (s) => {
-    const map = {
-      'Active': 'アクティブ', 'Completed': '完了', 'Missing Documents': '書類未提出',
-      'Verification Pending': '確認保留中', 'Verification 保留中': '確認保留中', 'Missing Pledges': '誓約書未提出',
-    };
-    return map[s] || s;
-  };
+  const translateOnboardingStatus = (s) => onboardingStatusLabel(s);
 
   const translatePartnerStatus = (s) => {
     const map = { 'active': '契約中', 'expiring soon': '期限間近', 'pending': '提案中', 'terminated': '終了' };
@@ -399,7 +383,7 @@ export default function AssignWorkPlace() {
             <div className="p-8 flex flex-col items-center justify-center text-center gap-2">
               <AlertCircle className="w-8 h-8 text-gray-300" />
               <p className="text-sm text-gray-400 font-medium">このカテゴリに関連するクライアントが見つかりません</p>
-              <p className="text-xs text-gray-400">B2B部門でクライアントを登録してください</p>
+              <p className="text-xs text-gray-400">「クライアント管理」でクライアントを登録してください</p>
             </div>
           ) : (
             <div className="p-4">
@@ -420,7 +404,7 @@ export default function AssignWorkPlace() {
                           <div className="w-8 h-8 rounded-lg bg-[#162D50]/10 flex items-center justify-center flex-shrink-0"><Building2 className="w-4 h-4 text-[#162D50]" /></div>
                           <div className="min-w-0">
                             <p className="font-bold text-[#162D50] text-sm leading-tight truncate">{partner.partner_name || '—'}</p>
-                            <p className="text-xs text-gray-500 truncate">{partner.industry || '—'}</p>
+                            <p className="text-xs text-gray-500 truncate">{industryLabel(partner.industry) || '—'}</p>
                           </div>
                         </div>
                         <span className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold ${isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{isActive ? '契約中' : translatePartnerStatus(partner.status) || '—'}</span>
@@ -835,7 +819,7 @@ export default function AssignWorkPlace() {
                     const filteredList = q
                       ? partnerList.filter(p =>
                           (p.partner_name || '').toLowerCase().includes(q) ||
-                          (p.industry || '').toLowerCase().includes(q) ||
+                          (p.industry || '').toLowerCase().includes(q) || industryLabel(p.industry).toLowerCase().includes(q) ||
                           (p.contact_name || '').toLowerCase().includes(q) ||
                           (p.workplaceCategories || []).some(c => c.toLowerCase().includes(q))
                         )
@@ -890,7 +874,7 @@ export default function AssignWorkPlace() {
                             <p className="text-xs text-gray-400 font-medium">
                               {isHaken ? '派遣スタッフ向けクライアントがありません' : '内勤スタッフ向けクライアントがありません'}
                             </p>
-                            <p className="text-[10px] text-gray-300 mt-1">B2B管理画面でクライアントを登録してください</p>
+                            <p className="text-[10px] text-gray-300 mt-1">「クライアント管理」でクライアントを登録してください</p>
                           </div>
                         ) : filteredList.length === 0 ? (
                           <div className="text-center py-6">
@@ -927,7 +911,7 @@ export default function AssignWorkPlace() {
                                       </div>
                                       <div className="min-w-0">
                                         <p className={`text-xs font-bold truncate ${sel ? 'text-[#162D50]' : 'text-gray-800'}`}>{p.partner_name}</p>
-                                        <p className="text-[10px] text-gray-500 truncate">{p.industry || '—'}{p.contact_name ? ` · ${p.contact_name}` : ''}</p>
+                                        <p className="text-[10px] text-gray-500 truncate">{industryLabel(p.industry) || '—'}{p.contact_name ? ` · ${p.contact_name}` : ''}</p>
                                       </div>
                                     </div>
                                     <div className="flex flex-col items-end gap-1 flex-shrink-0">
@@ -1249,7 +1233,7 @@ export default function AssignWorkPlace() {
                                 <div className="flex items-start justify-between gap-2 mb-1">
                                   <div className="min-w-0">
                                     <p className="font-bold text-sm text-[#162D50] leading-tight truncate">{p.partner_name}</p>
-                                    <p className="text-xs text-gray-500">{p.industry || '—'}</p>
+                                    <p className="text-xs text-gray-500">{industryLabel(p.industry) || '—'}</p>
                                   </div>
                                   <span className={`px-2 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${_pStatusCfg.cls}`}>{_pStatusCfg.label}</span>
                                 </div>

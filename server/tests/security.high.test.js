@@ -25,6 +25,8 @@ describe('Security High Severity Tests (SEC-HIGH)', () => {
     vi.clearAllMocks();
     app = express();
     app.use(express.json());
+    // 取引先 API は権限チェック（requireRole）があるので、管理者でログインした状態にする
+    app.use((req, _res, next) => { req.user = { id: 'test-admin', role: 'admin' }; next(); });
     app.use('/api/b2b', b2bRoutes);
   });
 

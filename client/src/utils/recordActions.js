@@ -50,7 +50,11 @@ export async function holdRecord(record) {
   return postAction(record, 'hold', { reason }, '保留にしました');
 }
 
-/** 保留解除：保留前の状態に戻す */
+/** 保留解除：理由を聞いてから保留前の状態に戻す */
 export async function resumeRecord(record) {
-  return postAction(record, 'resume', {}, '保留を解除しました');
+  const reason = await toastPrompt(`${labelOf(record)} の保留を解除します。解除の理由を入力してください。`, {
+    placeholder: '例：本人確認が取れたため', confirmLabel: '保留を解除する'
+  });
+  if (!reason) return null;
+  return postAction(record, 'resume', { reason }, '保留を解除しました');
 }

@@ -1,6 +1,13 @@
 // 権限（要件定義 1-20）。サーバーの server/utils/permissions.js と同じ表（permissions.test.js で一致を確認）。
 // 画面ではボタンの出し分けだけに使う。実際の制限はサーバーが行う。
 
+/**
+ * 一旦非表示にしている画面（2026-12-12 決定：人事部門は一部だけ非表示）。
+ * スタッフ登録・スタッフ一覧・配属先は、タイムカード CSV の取込ができるまで残す。戻すときはここから外す。
+ * hr ロールのログインはサーバー（server/utils/permissions.js の PAUSED_ROLES）で止めている。
+ */
+export const HIDDEN_TABS = ['人事部門', 'Visa Management', 'Resignation'];
+
 export const DUTIES = {
   reviewer: '内容確認',
   payroll: '給与処理'

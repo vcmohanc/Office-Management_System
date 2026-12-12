@@ -1,4 +1,5 @@
 import { TARGET_CATEGORIES, resolveCaseParties } from '../../utils/caseParties.js';
+import ClientPicker from './ClientPicker.jsx';
 
 const inputClass =
   'w-full px-3 sm:px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#162D50] text-sm bg-white';
@@ -12,12 +13,13 @@ function AutoValue({ id, value, hint }) {
   );
 }
 
-const autoHint = (kind) => kind === 'FARM' || kind === 'farm'
-  ? '下の「クライアント」欄で選ぶと入ります'
-  : '下の「スタッフ情報」欄で選ぶと入ります';
+const autoHint = () => '下の「スタッフ情報」欄で選ぶと入ります';
 
-/** Rows ② 立替者 and ③ 対象区分・対象 of the case card (spec input order). */
-export default function CasePartyFields({ caseItem, index, onChange, ctx, partners = [], advancerSelect }) {
+/**
+ * Rows ② 立替者 and ③ 対象区分・対象 of the case card (spec input order).
+ * クライアントが立替者・対象のときは、その欄でクライアントを選ぶ（client = { value, autoFilled, workplace, onSelect }）。
+ */
+export default function CasePartyFields({ caseItem, index, onChange, ctx, partners = [], advancerSelect, client }) {
   const parties = resolveCaseParties(caseItem, ctx);
   const listId = `party-names-${index}`;
   const names = [ctx.staffName, ctx.userName, 'VC', ...partners.map((p) => p.partner_name)]
@@ -31,8 +33,10 @@ export default function CasePartyFields({ caseItem, index, onChange, ctx, partne
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
         {advancerSelect}
         <div>
-          <label htmlFor={`payer-name-${index}`} className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者（個人・農家）</label>
-          {parties.payerAuto ? (
+          <label htmlFor={`payer-name-${index}`} className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">立替者</label>
+          {parties.payerAuto && parties.payerKind === 'FARM' && client ? (
+            <ClientPicker id={`payer-name-${index}`} partners={partners} {...client} />
+          ) : parties.payerAuto ? (
             <AutoValue id={`payer-name-${index}`} value={parties.payerName} hint={autoHint(parties.payerKind)} />
           ) : (
             <input
@@ -61,7 +65,9 @@ export default function CasePartyFields({ caseItem, index, onChange, ctx, partne
         </div>
         <div>
           <label htmlFor={`target-name-${index}`} className="block text-sm font-bold text-gray-700 mb-1.5 sm:mb-2">対象</label>
-          {parties.targetAuto ? (
+          {parties.targetAuto && parties.targetCategory === 'farm' && client ? (
+            <ClientPicker id={`target-name-${index}`} partners={partners} {...client} />
+          ) : parties.targetAuto ? (
             <AutoValue id={`target-name-${index}`} value={parties.targetName} hint={autoHint(parties.targetCategory)} />
           ) : (
             <input

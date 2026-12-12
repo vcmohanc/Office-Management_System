@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Search, Check, AlertCircle } from 'lucide-react';
+import { departmentsLabel } from '../../constants.js';
 
 const STEPS = ['スタッフ選択', '退職情報', 'クリアランス', '退職面談', '精算・書類', '確認'];
 
@@ -231,7 +232,7 @@ export default function ResignationModal({ isOpen, onClose, onSave, employees })
                     <h3 className="font-bold text-lg text-[#162D50] mb-1">{selectedStaff.romajiName}</h3>
                     <p className="text-sm text-gray-600 mb-3">ID: #{selectedStaff._id?.slice(-6).toUpperCase()} | {selectedStaff.staffType || '—'}</p>
                     <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm text-gray-700">
-                      <p><span className="text-gray-500">部署:</span> {Array.isArray(selectedStaff.department) ? selectedStaff.department.join(', ') : selectedStaff.department || '—'}</p>
+                      <p><span className="text-gray-500">部署:</span> {departmentsLabel(selectedStaff.department) || '—'}</p>
                       <p><span className="text-gray-500">入社日:</span> {selectedStaff.joinDate ? new Date(selectedStaff.joinDate).toLocaleDateString() : '—'}</p>
                       <p><span className="text-gray-500">在留資格/期限:</span> {selectedStaff.visaStatus || '—'} / {selectedStaff.visaEndDate ? new Date(selectedStaff.visaEndDate).toLocaleDateString() : '—'}</p>
                       <p><span className="text-gray-500">有給残日数:</span> {selectedStaff.paidLeaveBalance || 0}日</p>
@@ -504,7 +505,7 @@ export default function ResignationModal({ isOpen, onClose, onSave, employees })
                       <p className="text-xs text-gray-500">ID: #{selectedStaff?._id?.slice(-6).toUpperCase()}</p>
                     </div>
                   </div>
-                  <p className="text-xs text-gray-500 mt-2 bg-gray-50 inline-block px-2 py-1 rounded">{selectedStaff?.department || '部署未設定'}</p>
+                  <p className="text-xs text-gray-500 mt-2 bg-gray-50 inline-block px-2 py-1 rounded">{departmentsLabel(selectedStaff?.department) || '部署未設定'}</p>
                 </div>
 
                 <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-4 hover:border-[#162D50] transition-colors relative">

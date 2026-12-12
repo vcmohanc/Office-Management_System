@@ -6,7 +6,7 @@ import Settlement from '../models/Settlement.js';
 import { verifyToken } from '../middleware/auth.js';
 import { requirePermission } from '../utils/permissions.js';
 import { applyLimitToRegistration } from '../utils/amountHelper.js';
-import { expenseRules, isHostCompanyPairing, isValidCollectionMethodForPairing } from '../utils/expenseRules.js';
+import { expenseRules, isHostCompanyPairing } from '../utils/expenseRules.js';
 import { caseEvents } from '../events.js';
 import * as ledgerController from '../controllers/settlementLedgerController.js';
 import { generateLedgerForCase } from '../utils/calc_settlement.js';
@@ -17,7 +17,7 @@ import { checkExpenseTypeRules } from '../utils/expenseTypeRules.js';
 import { writeAudit, auditRecordEdit } from '../utils/audit.js';
 import { registerLifecycleRoutes, checkStatusChange, checkStatusPermission, checkSupportEditable, cleanReason, STATUS_AUDIT_ACTION } from '../utils/recordLifecycle.js';
 import ProcessingItem from '../models/ProcessingItem.js';
-import { isPostApproval, processingAfterStatusChange, afterLegacyProcessing, syncPlannedAmount, CANCELLED, ON_HOLD } from '../utils/processing.js';
+import { isPostApproval, processingAfterStatusChange, afterLegacyProcessing, syncPlannedAmount, plannedMethods, CANCELLED, ON_HOLD } from '../utils/processing.js';
 
 const router = express.Router();
 
@@ -181,6 +181,8 @@ router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
       return res.status(400).json({ message: PROCESS_TYPE_ERROR_MESSAGE });
     }
     validatedData.payment_process_type = processType;
+    // 精算方法・回収方法は入力させず、承認時に作る処理と同じ値を入れる（要件 0-4、設計 §1-2）
+    Object.assign(validatedData, plannedMethods(validatedData.advancer_category, validatedData.bearing_party));
 
     // 郵送費など：上限を超えても受け付け、入力した金額のまま処理する（上限は目安）
     await applyLimitToRegistration(validatedData, ['total_expense', 'final_total_amount']);
@@ -189,11 +191,6 @@ router.post('/', requirePermission('CREATE_RECORD'), async (req, res) => {
     if (hostCompanyPairing) {
       validatedData.isHostCompanyCase = true;
       validatedData.case_type = 'Host Company Case';
-      if (validatedData.collection_method && !isValidCollectionMethodForPairing(validatedData.collection_method, validatedData.advancer_category, validatedData.bearing_party)) {
-        return res.status(400).json({ 
-          message: 'VCとクライアントの間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
-        });
-      }
     } else if (validatedData.isHostCompanyCase === undefined) {
       validatedData.isHostCompanyCase = validatedData.case_type === 'Host Company Case';
     }
@@ -253,19 +250,21 @@ router.put('/:id', requirePermission('EDIT_RECORD'), async (req, res) => {
 
     const validatedData = caseSchemaZod.partial().parse(req.body);
 
-    if (validatedData.advancer_category || validatedData.bearing_party || validatedData.collection_method) {
+    // 精算方法・回収方法は手で変えない（立替者×負担先から決まる）
+    delete validatedData.settlement_method;
+    delete validatedData.collection_method;
+    // 金額を直したら実費も同じ値にする（上限は目安で、入力額のまま処理する：決定10）
+    if (typeof validatedData.expense_amount === 'number' && validatedData.actual_amount == null) {
+      validatedData.actual_amount = validatedData.expense_amount;
+    }
+    if (validatedData.advancer_category || validatedData.bearing_party) {
       const adv = validatedData.advancer_category || existing.advancer_category;
       const bear = validatedData.bearing_party || existing.bearing_party;
-      const col = validatedData.collection_method || existing.collection_method;
       if (isHostCompanyPairing(adv, bear)) {
         validatedData.isHostCompanyCase = true;
         validatedData.case_type = 'Host Company Case';
-        if (col && !isValidCollectionMethodForPairing(col, adv, bear)) {
-          return res.status(400).json({ 
-            message: 'VCとクライアントの間の案件の回収方法は「銀行振込」または「農場への直接回収」である必要があります。' 
-          });
-        }
       }
+      Object.assign(validatedData, plannedMethods(adv, bear));
     }
 
     if (validatedData.advancer_category || validatedData.bearing_party) {

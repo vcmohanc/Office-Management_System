@@ -49,6 +49,39 @@ router.put('/postal-rates', requireRole('admin', 'account'), async (req, res) =>
   }
 });
 
+// 分割を選べる金額（シートの「?万円以上なら分割希望を聞く」。2026-12-13 決定：初期値 5万円、経費設定で変更）
+// 合計がこの金額を超えたときだけ、登録画面で「一括／分割」を選べる
+export const DEFAULT_INSTALLMENT_THRESHOLD = 50000;
+
+router.get('/installment-threshold', async (req, res) => {
+  try {
+    const option = await Option.findOne({ type: 'INSTALLMENT_THRESHOLD' }).lean();
+    const amount = Number(option?.value);
+    res.json({ amount: Number.isFinite(amount) && amount >= 0 ? amount : DEFAULT_INSTALLMENT_THRESHOLD });
+  } catch (error) {
+    console.error('Error fetching installment threshold:', error);
+    res.status(500).json({ message: '分割を選べる金額を取得できませんでした' });
+  }
+});
+
+router.put('/installment-threshold', requireRole('admin', 'account'), async (req, res) => {
+  try {
+    const amount = Number(req.body?.amount);
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100000000) {
+      return res.status(400).json({ message: '金額は0以上の整数で入力してください' });
+    }
+    await Option.findOneAndUpdate(
+      { type: 'INSTALLMENT_THRESHOLD' },
+      { type: 'INSTALLMENT_THRESHOLD', label: '分割を選べる金額', value: String(amount) },
+      { upsert: true, new: true }
+    );
+    res.json({ amount, message: '分割を選べる金額を保存しました' });
+  } catch (error) {
+    console.error('Error saving installment threshold:', error);
+    res.status(500).json({ message: '分割を選べる金額を保存できませんでした' });
+  }
+});
+
 // GET /api/expenses/japanese-regions (Hierarchical regions & prefectures)
 router.get('/japanese-regions', async (req, res) => {
   try {

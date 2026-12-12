@@ -164,6 +164,13 @@ const REGION_NAME_JP = {
  * 地方名を画面に出す形にする。標準の地方は日本語（北海道・東北…）、それ以外は名前をそのまま。
  * 例: 'Tōhoku' -> '東北'
  */
+/** 標準の地方名（英語で保存されているもの）だけ日本語にして返す。それ以外は値のまま（保存値は変えない） */
+export function regionDisplayName(name = '') {
+  if (!name) return '';
+  const jp = getCleanRegionName(name);
+  return Object.values(REGION_NAME_JP).includes(jp) ? jp : name;
+}
+
 export function getCleanRegionName(name = '') {
   if (!name) return '';
   const plain = name

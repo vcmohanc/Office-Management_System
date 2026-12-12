@@ -6,7 +6,7 @@ import {
   Building2, CreditCard, Users, CheckCircle2, Clock, ChevronDown,
   Languages, Ruler, Weight, Shirt, Footprints,
 } from 'lucide-react';
-import { ALL_DEPARTMENTS } from '../../constants';
+import { ALL_DEPARTMENTS, departmentLabel, departmentsLabel } from '../../constants';
 
 const TABS = [
   { id: '基本情報',    label: '基本情報',    icon: User },
@@ -374,13 +374,13 @@ export default function StaffEditModal({ employee, onClose, onEditComplete, init
                     return (
                       <button key={dept} type="button" onClick={() => toggleDept(dept)}
                         className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${active ? 'bg-[#162D50] text-white border-[#162D50] shadow-sm' : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-gray-400'}`}>
-                        {dept}
+                        {departmentLabel(dept)}
                       </button>
                     );
                   })}
                 </div>
                 {formData.department.length > 0 && (
-                  <p className="text-xs text-gray-400 mt-3">選択中: {formData.department.join(' · ')}</p>
+                  <p className="text-xs text-gray-400 mt-3">選択中: {departmentsLabel(formData.department, ' · ')}</p>
                 )}
               </div>
             </div>

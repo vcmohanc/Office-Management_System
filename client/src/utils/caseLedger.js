@@ -3,6 +3,7 @@
 
 import { toJP } from './expenseRules.js';
 import { getStatusLabel, PROCESSING_STATUS_LABELS } from './recordStatus.js';
+import { plannedMethodLabels } from './processingPlan.js';
 
 export const FARM_INVOICE_METHODS = ['client_invoice', 'invoice_deduction'];
 const isOpen = (item) => !['DONE', 'CANCELLED'].includes(item?.status);
@@ -91,10 +92,12 @@ const findItem = (row, kind) => (row.items || []).find(i => i.kind === kind && i
 
 /** 立替案件一覧 CSV */
 export function caseListCsv(rows, labels) {
-  const headers = ['ケースID', '発生日', '種別', '立替者', '対象', '費用負担先', '金額', '精算方法', '回収方法', '処理状態'];
+  const headers = ['案件ID', '発生日', '種別', '立替者', '対象', '費用負担先', '金額', '精算方法', '回収方法', '処理状態'];
   const lines = rows.map(row => {
     const settlement = findItem(row, 'settlement');
     const collection = findItem(row, 'collection');
+    // 承認前は処理がまだ無いので、承認時に作る方法を出す
+    const planned = plannedMethodLabels(row.advancerCategory, row.bearer);
     return [
       row.code,
       dateKey(row.occurrenceDate || row.createdAt),
@@ -103,8 +106,8 @@ export function caseListCsv(rows, labels) {
       targetLabel(row),
       toJP(row.bearer),
       row.expenseAmount ?? '',
-      settlement ? methodLabel(labels, settlement) : toJP(row.settlementMethod),
-      collection ? methodLabel(labels, collection) : toJP(row.collectionMethod),
+      settlement ? methodLabel(labels, settlement) : (planned.settlement || toJP(row.settlementMethod)),
+      collection ? methodLabel(labels, collection) : (planned.collection || toJP(row.collectionMethod)),
       getStatusLabel(row.status)
     ];
   });
@@ -113,7 +116,7 @@ export function caseListCsv(rows, labels) {
 
 /** 給与天引き用 CSV。分割明細があれば月ごとに1行 */
 export function payrollCsv(rows) {
-  const headers = ['対象給与月', 'スタッフID', 'スタッフ名', 'ケースID', '種別', '天引き予定額', '天引き済み額', '残額', '備考'];
+  const headers = ['対象給与月', 'スタッフID', 'スタッフ名', '案件ID', '種別', '天引き予定額', '天引き済み額', '残額', '備考'];
   const lines = [];
   for (const row of rows) {
     for (const item of row.items || []) {
@@ -138,7 +141,7 @@ export function payrollCsv(rows) {
 
 /** 派遣先請求・控除用 CSV */
 export function farmInvoiceCsv(rows) {
-  const headers = ['対象請求月', '派遣先ID', '派遣先名', 'ケースID', '対象スタッフ', '種別', '請求額', '控除額', '処理状態', '備考'];
+  const headers = ['対象請求月', '派遣先ID', '派遣先名', '案件ID', '対象スタッフ', '種別', '請求額', '控除額', '処理状態', '備考'];
   const lines = [];
   for (const row of rows) {
     for (const item of row.items || []) {

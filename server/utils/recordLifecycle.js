@@ -109,6 +109,8 @@ export function registerLifecycleRoutes(router, { Model, buildQuery, kind, codeF
   // 保留解除：保留前の状態に戻し、承認後なら処理の状態から付け直す
   router.post('/:id/resume', requirePermission('HOLD_RECORD'), async (req, res) => {
     try {
+      const reason = cleanReason(req.body?.reason ?? req.body?.comment);
+      if (!reason) return res.status(400).json({ message: '保留解除の理由を入力してください' });
       const doc = await Model.findOne(buildQuery(req.params.id));
       if (!doc) return notFound(res);
       if (doc.status !== ON_HOLD) return res.status(409).json({ message: '保留中ではありません' });
@@ -117,7 +119,7 @@ export function registerLifecycleRoutes(router, { Model, buildQuery, kind, codeF
       doc.statusBeforeHold = '';
       await doc.save();
       await syncSourceStatus(doc, kind);
-      await writeAudit({ kind, id: doc._id, code: doc[codeField], action: 'RESUME', req, before: { status: ON_HOLD }, after: { status: doc.status }, comment: cleanReason(req.body?.comment) });
+      await writeAudit({ kind, id: doc._id, code: doc[codeField], action: 'RESUME', req, before: { status: ON_HOLD }, after: { status: doc.status }, comment: reason });
       res.json(doc);
     } catch (error) {
       console.error('Error resuming record:', error);

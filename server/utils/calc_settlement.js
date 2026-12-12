@@ -33,8 +33,8 @@ export const generateLedgerForCase = async (caseDoc) => {
     // 1. Create Ledger
     const ledger = new SettlementLedger({
       caseId: caseDoc._id,
-      staffId: caseDoc.staff_id || 'N/A',
-      payeeName: caseDoc.staff_name || 'N/A',
+      staffId: caseDoc.staff_id || '—',
+      payeeName: caseDoc.staff_name || '—',
       baseClaimAmount: caseDoc.final_total_amount || caseDoc.total_expense || 0,
       agreedTerms: {
         settlementMethod: settlementMethod,

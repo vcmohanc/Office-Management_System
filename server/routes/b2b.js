@@ -1,5 +1,6 @@
 import express from 'express';
 import B2BPartner from '../models/B2BPartner.js';
+import { industriesMatchingLabel } from '../utils/industryLabels.js';
 import User from '../models/User.js';
 import { requireRole } from '../middleware/auth.js';
 
@@ -57,6 +58,9 @@ router.get('/engagements', requireRole('admin', 'account', 'support'), async (re
         { partner_name: { $regex: sanitizedSearch, $options: 'i' } },
         { industry: { $regex: sanitizedSearch, $options: 'i' } },
       ];
+      // 画面では業種を日本語で出すので、日本語の業種名でも探せるようにする
+      const industryValues = industriesMatchingLabel(search);
+      if (industryValues.length > 0) searchConditions.push({ industry: { $in: industryValues } });
       if (query.partner_name) {
         query.$and = [
           { partner_name: query.partner_name },

@@ -7,7 +7,6 @@ import {
   ArrowUp,
   ArrowDown,
   Plus,
-  AlertCircle,
   AlertTriangle,
   Activity,
   RefreshCw,
@@ -348,20 +347,13 @@ export default function SupportDashboard({ setActiveTab }) {
                     onClick={() => goTo('Claim List')}
                   >
                     <div className="flex-shrink-0 mt-0.5">
-                      {task.isExpired
-                        ? <AlertCircle className="w-4 h-4 text-red-500" />
-                        : <div className="w-4 h-4 rounded-full border-2 border-blue-400" />
-                      }
+                      <div className="w-4 h-4 rounded-full border-2 border-blue-400" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h4 className="text-sm font-semibold text-gray-800 truncate">{task.title}</h4>
-                      <p className={`text-xs mt-0.5 truncate ${task.isExpired ? 'text-red-400' : 'text-gray-400'}`}>
-                        <span className="font-medium">担当者:</span> {task.person}
-                        {task.deadline && (
-                          <span className={task.isExpired ? 'text-red-400' : 'text-gray-400'}>
-                            {' '}・{task.isExpired ? '期限切れ' : `期限: ${task.deadline}`}
-                          </span>
-                        )}
+                      <h4 className="text-sm font-semibold text-gray-800 truncate">{/* サーバーは「種別の保存値 — 案件ID」で返すので、種別だけ日本語にする */}{(() => { const [type, ...rest] = String(task.title || '').split(' — '); return [toJP(type) || type, ...rest].join(' — '); })()}</h4>
+                      {/* task.person は案件のスタッフ（担当者ではない）。精算予定日は登録画面から外したので期限は出さない（要件 0-4） */}
+                      <p className="text-xs mt-0.5 truncate text-gray-400">
+                        <span className="font-medium">スタッフ:</span> {task.person}
                       </p>
                     </div>
                   </div>

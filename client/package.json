@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build && node compress-dist.js",
     "lint": "oxlint",
-    "test": "node --test src/utils/expenseRules.test.js src/utils/paymentUtils.test.js src/utils/processingView.test.js src/utils/caseLedger.test.js src/utils/permissions.test.js",
+    "test": "node --test src/utils/expenseRules.test.js src/utils/paymentUtils.test.js src/utils/processingView.test.js src/utils/caseLedger.test.js src/utils/permissions.test.js src/utils/processingPlan.test.js src/utils/caseParties.test.js src/utils/industryLabels.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

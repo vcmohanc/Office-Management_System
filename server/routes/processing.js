@@ -33,14 +33,17 @@ const SOURCE_FIELDS = {
   claim: 'claim_id full_name staff_id expense_type payment_process_types expense_amount actual_amount limit_amount status target_name target_category partner_name branch_farm_name payer_name advancer_category bearing_party occurrence_date expense_period_start installment_requested installment_memo'
 };
 
+const notNA = (v) => (v && v !== 'N/A' ? v : '');
+
 /** 一覧に出す案件側の情報（対象・種別・実費・処理金額など） */
 function summarizeSource(kind, doc) {
   if (!doc) return null;
   const isClaim = kind === 'claim';
   return {
     code: isClaim ? doc.claim_id : doc.case_id,
-    staffName: (isClaim ? doc.full_name : doc.staff_name) || '',
-    staffId: doc.staff_id || '',
+    // 古いデータの「N/A」は空として扱う（画面では「—」）
+    staffName: notNA(isClaim ? doc.full_name : doc.staff_name),
+    staffId: notNA(doc.staff_id),
     expenseType: doc.expense_type || '',
     processType: (isClaim ? doc.payment_process_types : doc.payment_process_type) || '',
     actualAmount: doc.actual_amount ?? doc.expense_amount ?? null,
@@ -193,7 +196,8 @@ const patchSchema = z.object({
   targetMonth: z.string().regex(monthRe).optional().or(z.literal('')),
   note: z.string().max(2000).optional(),
   handler: z.string().max(100).optional(),
-  method: z.string().max(50).optional()
+  method: z.string().max(50).optional(),
+  reason: z.string().max(2000).optional() // 保留・保留解除の理由（必須）
 });
 
 router.patch('/:id', requirePermission('UPDATE_PROCESSING'), async (req, res) => {
@@ -207,6 +211,12 @@ router.patch('/:id', requirePermission('UPDATE_PROCESSING'), async (req, res) =>
     if (data.method && !METHOD_LABELS[item.kind][data.method]) return res.status(400).json({ message: '方法の値が正しくありません' });
     if (data.doneAmount !== undefined && item.installments.length) {
       return res.status(400).json({ message: '分割の処理は、明細ごとに済みにしてください' });
+    }
+
+    const holdChange = data.status === 'ON_HOLD' ? 'hold' : (data.status === 'PENDING' && item.status === ON_HOLD ? 'resume' : '');
+    const reason = String(data.reason || '').trim();
+    if (holdChange && !reason) {
+      return res.status(400).json({ message: holdChange === 'hold' ? '保留の理由を入力してください' : '保留解除の理由を入力してください' });
     }
 
     const before = item.toObject();
@@ -235,7 +245,7 @@ router.patch('/:id', requirePermission('UPDATE_PROCESSING'), async (req, res) =>
     recalcItem(item);
     await item.save();
 
-    const sourceStatus = await finishItemUpdate({ item, source, before, req, comment: data.note || '' });
+    const sourceStatus = await finishItemUpdate({ item, source, before, req, comment: holdChange ? reason : (data.note || '') });
     res.json({ item, sourceStatus });
   } catch (error) {
     console.error('Error updating processing item:', error);

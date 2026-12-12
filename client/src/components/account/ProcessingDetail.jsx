@@ -7,8 +7,17 @@ import { getStatusLabel, PROCESSING_STATUS_LABELS } from '../../utils/recordStat
 import { KIND_LABELS, yen, currentMonth } from '../../utils/processingView.js';
 import { ResignationSection, FarmInvoiceSection } from './ProcessingExtraSections.jsx';
 import { canDo } from '../../utils/permissions.js';
+import { toastPrompt } from '../../utils/toastPrompt.jsx';
 
 // 処理一覧の右側パネル：1件の処理を更新する（状態・済み額・対象月・処理日・備考・分割明細）
+
+/** YYYY-MM の翌月（分割の行を足したとき、前の行の次の月を入れる） */
+const nextMonthOf = (month) => {
+  const m = /^(\d{4})-(\d{2})$/.exec(month || '');
+  if (!m) return month || '';
+  const d = new Date(Number(m[1]), Number(m[2]), 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
 
 async function send(path, method, body) {
   const res = await apiFetch(path, { method, body: JSON.stringify(body) });
@@ -106,7 +115,7 @@ function InstallmentEditor({ item, onSaved }) {
           ))}
         </tbody>
       </table>
-      <button type="button" onClick={() => setRows(prev => [...prev, { month: prev.length ? prev[prev.length - 1].month : startMonth, amount: diff > 0 ? diff : '' }])}
+      <button type="button" onClick={() => setRows(prev => [...prev, { month: prev.length ? nextMonthOf(prev[prev.length - 1].month) : startMonth, amount: diff > 0 ? diff : '' }])}
         className="text-xs text-[#162D50] hover:underline">＋ 月を追加</button>
       <div className={`text-sm rounded-md px-3 py-2 ${!rows.length ? 'bg-gray-50 text-gray-600' : Math.abs(diff) > 0 ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
         合計 {yen(total)} ／ 処理予定額 {yen(item.plannedAmount)}
@@ -147,6 +156,15 @@ export default function ProcessingDetail({ item, methodLabels, processTypeLabel,
       onUpdated(data);
     }
   };
+
+  // 保留・保留解除は理由必須（要件 1-18）
+  const patchWithReason = async (status, question, placeholder, confirmLabel, message) => {
+    const reason = await toastPrompt(question, { placeholder, confirmLabel });
+    if (!reason) return;
+    await patch({ status, reason }, message);
+  };
+  const holdItem = () => patchWithReason('ON_HOLD', 'この処理を保留にします。保留の理由を入力してください。', '例：本人確認待ち', '保留にする', '処理を保留にしました');
+  const resumeItem = () => patchWithReason('PENDING', 'この処理の保留を解除します。解除の理由を入力してください。', '例：本人確認が取れたため', '保留を解除する', '保留を解除しました');
 
   const saveForm = () => patch({
     method: form.method,
@@ -201,7 +219,7 @@ export default function ProcessingDetail({ item, methodLabels, processTypeLabel,
             <section>
               <h4 className="text-xs font-bold text-gray-500 mb-2">処理の実行</h4>
               {item.status === 'ON_HOLD' ? (
-                <button type="button" onClick={() => patch({ status: 'PENDING' }, '保留を解除しました')} className="font-bold text-white bg-amber-500 px-4 py-2 rounded-md">保留を解除</button>
+                <button type="button" onClick={resumeItem} className="font-bold text-white bg-amber-500 px-4 py-2 rounded-md">保留を解除</button>
               ) : hasInstallments ? (
                 <p className="text-gray-600">分割の処理は、下の「分割明細」で月ごとに済みにしてください。</p>
               ) : (
@@ -213,7 +231,7 @@ export default function ProcessingDetail({ item, methodLabels, processTypeLabel,
                     {item.doneAmount !== 0 && (
                       <button type="button" onClick={() => patch({ status: 'PENDING' }, '未処理に戻しました')} className="text-gray-700 border border-gray-300 px-4 py-2 rounded-md">未処理に戻す</button>
                     )}
-                    <button type="button" onClick={() => patch({ status: 'ON_HOLD' }, '処理を保留にしました')} className="text-amber-700 border border-amber-300 px-4 py-2 rounded-md">保留</button>
+                    <button type="button" onClick={holdItem} className="text-amber-700 border border-amber-300 px-4 py-2 rounded-md">保留</button>
                   </div>
                   {item.status !== 'DONE' && (
                     <div className="flex items-end gap-2">

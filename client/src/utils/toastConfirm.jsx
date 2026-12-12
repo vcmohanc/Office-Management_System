@@ -14,7 +14,7 @@ export const toastConfirm = (message) => {
                 resolve(false);
               }}
             >
-              Cancel
+              キャンセル
             </button>
             <button
               className="px-4 py-1.5 text-sm font-medium text-white bg-[#162D50] rounded-md hover:bg-[#0f1f38] transition-colors shadow-sm"
@@ -23,7 +23,7 @@ export const toastConfirm = (message) => {
                 resolve(true);
               }}
             >
-              Confirm
+              OK
             </button>
           </div>
         </div>

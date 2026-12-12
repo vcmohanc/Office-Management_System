@@ -102,7 +102,7 @@ export default function ProcessingList() {
         <div className="w-full sm:w-64">
           <label className="block text-xs font-bold text-gray-600 mb-1">検索</label>
           <div className="relative">
-            <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="ケースID・スタッフ名・対象..." className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
+            <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="案件ID・スタッフ名・対象..." className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-[#162D50]" />
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function ProcessingList() {
             <table className="min-w-full text-sm">
               <thead className="bg-gray-50 text-xs text-gray-500 whitespace-nowrap">
                 <tr>
-                  <th className="px-3 py-2 text-left">ケースID</th>
+                  <th className="px-3 py-2 text-left">案件ID</th>
                   <th className="px-3 py-2 text-left">対象</th>
                   <th className="px-3 py-2 text-left">処理</th>
                   <th className="px-3 py-2 text-left">処理区分</th>
